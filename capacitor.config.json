@@ -1,0 +1,9 @@
+{
+  "appId": "com.ishtar.academy",
+  "appName": "ISHTAR Football Academy",
+  "webDir": "dist",
+  "backgroundColor": "#ffffff",
+  "server": {
+    "androidScheme": "https"
+  }
+}
