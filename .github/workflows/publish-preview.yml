@@ -11,8 +11,8 @@ permissions:
   id-token: write
 
 concurrency:
-  group: pages
-  cancel-in-progress: true
+  group: ishtar-pages-preview
+  cancel-in-progress: false
 
 jobs:
   publish:
@@ -31,9 +31,9 @@ jobs:
           cp preview.html site/index.html
           cp public/ishtar-academy-logo.webp site/ishtar-academy-logo.webp
       - name: Upload preview
-        uses: actions/upload-pages-artifact@v3
+        uses: actions/upload-pages-artifact@v4
         with:
           path: site
       - name: Deploy preview
         id: deployment
-        uses: actions/deploy-pages@v4
+        uses: actions/deploy-pages@v5
