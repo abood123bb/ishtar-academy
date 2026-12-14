@@ -1,0 +1,27 @@
+project_id = "ishtar-football-academy"
+
+[api]
+enabled = true
+schemas = ["public", "storage", "graphql_public"]
+extra_search_path = ["public", "extensions"]
+max_rows = 1000
+
+[auth]
+enabled = true
+site_url = "http://localhost:5173"
+additional_redirect_urls = ["http://localhost:5173", "https://YOUR-CLOUDFLARE-PAGES-DOMAIN"]
+jwt_expiry = 3600
+enable_signup = true
+
+[auth.sms]
+enable_signup = true
+enable_confirmations = true
+
+[functions.create-qr-session]
+verify_jwt = true
+[functions.check-in]
+verify_jwt = true
+[functions.ai-character]
+verify_jwt = true
+[functions.send-whatsapp-otp]
+verify_jwt = true

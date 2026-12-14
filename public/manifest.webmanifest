@@ -1,0 +1,15 @@
+{
+  "name": "أكاديمية عشتار لكرة القدم",
+  "short_name": "عشتار",
+  "description": "منصة أكاديمية عشتار لكرة القدم",
+  "lang": "ar",
+  "dir": "rtl",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#f5f7fa",
+  "theme_color": "#142d4e",
+  "icons": [
+    { "src": "/ishtar-academy-logo.webp", "sizes": "any", "type": "image/webp", "purpose": "any" }
+  ]
+}

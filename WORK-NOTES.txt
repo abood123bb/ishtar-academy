@@ -1,0 +1,4 @@
+ISHTAR ACADEMY UI PASS
+- White-first visual system with navy and antique-gold accents.
+- Added dedicated player-facing profile, AI character, store, performance, achievements, matches and training previews.
+- Existing backend integrations remain unconfigured; all sample figures are clearly demo content.
