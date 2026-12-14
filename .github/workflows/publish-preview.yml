@@ -1,0 +1,37 @@
+name: Publish ISHTAR preview
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+jobs:
+  publish:
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Configure GitHub Pages
+        uses: actions/configure-pages@v5
+      - name: Prepare standalone preview
+        run: |
+          mkdir -p site
+          cp preview.html site/index.html
+          cp public/ishtar-academy-logo.webp site/ishtar-academy-logo.webp
+      - name: Upload preview
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: site
+      - name: Deploy preview
+        id: deployment
+        uses: actions/deploy-pages@v4
