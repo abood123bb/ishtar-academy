@@ -41,10 +41,40 @@ Deno.serve(async (req) => {
     let player: any = null;
     let playerError: any = null;
     const { data: ownPlayer, error: ownPlayerError } = await admin.from('players')
-      .select('id,age,birth_date,profile_id,full_name')
+      .select('id,birth_date,profile_id,full_name')
       .eq('profile_id', user.id).maybeSingle();
     player = ownPlayer;
     playerError = ownPlayerError;
+
+    // Repair older player accounts that have a profile but no players row.
+    // Only accounts whose authoritative database role is player may self-create this row.
+    if (!player && !playerError) {
+      const { data: accountProfile, error: accountProfileError } = await admin
+        .from('profiles').select('id,role,display_name').eq('id', user.id).maybeSingle();
+      if (accountProfileError) console.error('AI character profile lookup failed:', accountProfileError.message);
+      if (accountProfile?.role === 'player') {
+        const meta = user.user_metadata ?? {};
+        const age = Number(meta.age);
+        let birthDate: string | null = null;
+        if (Number.isFinite(age) && age >= 3 && age <= 100) {
+          const d = new Date();
+          d.setFullYear(d.getFullYear() - age);
+          birthDate = d.toISOString().slice(0, 10);
+        }
+        const { data: repairedPlayer, error: repairError } = await admin.from('players').insert({
+          profile_id: user.id,
+          full_name: String(meta.display_name || accountProfile.display_name || user.phone || 'لاعب عشتار'),
+          birth_date: birthDate,
+          position: meta.position || null,
+          emergency_contact_name: meta.father_name || null,
+          emergency_contact_phone: meta.guardian_phone || user.phone || null,
+          status: 'approved',
+          joined_at: new Date().toISOString().slice(0, 10)
+        }).select('id,birth_date,profile_id,full_name').single();
+        if (repairError) console.error('AI character player repair failed:', repairError.message);
+        else player = repairedPlayer;
+      }
+    }
 
     // Parent accounts may act only on a player explicitly linked to them.
     if (!player && player_id) {
@@ -70,9 +100,10 @@ Deno.serve(async (req) => {
         code: 'PLAYER_PROFILE_NOT_FOUND'
       }, { status: 404, headers: corsHeaders });
     }
+    const metadataAge = Number(user.user_metadata?.age || 0);
     const calculatedAge = player.birth_date
       ? Math.floor((Date.now() - new Date(player.birth_date).getTime()) / 31557600000)
-      : Number(player.age || 0);
+      : metadataAge;
     if ((!calculatedAge || calculatedAge < 18) && guardian_consent !== true) {
       return Response.json({ error: 'موافقة ولي الأمر مطلوبة للاعبين دون 18 سنة.' }, { status: 400, headers: corsHeaders });
     }
