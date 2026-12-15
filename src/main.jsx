@@ -341,17 +341,12 @@ function App(){
     if(!avatarConsent){setAvatarError("لازم توافق على استخدام صورتك لإنشاء الشخصية.");return;}
     setAvatarBusy(true);setAvatarError("");
     try {
-      const {data:player,error:playerError}=await supabase.from("players").select("id,age,birth_date").eq("profile_id",session.id).maybeSingle();
-      if(playerError) throw playerError;
-      if(!player) throw new Error("ما لگينا ملف لاعب مرتبط بحسابك.");
-      const age=player.birth_date?Math.floor((Date.now()-new Date(player.birth_date).getTime())/31557600000):Number(player.age||0);
-      if((!age||age<18)&&!guardianConsent) throw new Error("لأن اللاعب دون 18 سنة أو عمره غير محدد، لازم موافقة ولي الأمر.");
       const blob=await (await fetch(avatarPhoto)).blob();
       const ext=blob.type==="image/png"?"png":blob.type==="image/webp"?"webp":"jpg";
       const path=session.id+"/avatar-source-"+crypto.randomUUID()+"."+ext;
       const {error:uploadError}=await supabase.storage.from("player-private").upload(path,blob,{contentType:blob.type,upsert:false});
       if(uploadError) throw uploadError;
-      const {data,error}=await supabase.functions.invoke("ai-character",{body:{player_id:player.id,source_photo_path:path,consent:true,guardian_consent:guardianConsent,jersey_number:Number(avatarNumber)||10,kit:avatarKit}});
+      const {data,error}=await supabase.functions.invoke("ai-character",{body:{source_photo_path:path,consent:true,guardian_consent:guardianConsent,jersey_number:Number(avatarNumber)||10,kit:avatarKit}});
       if(error) {
         let detail = error.message || "فشل طلب إنشاء الشخصية.";
         try {
