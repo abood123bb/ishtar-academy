@@ -1,5 +1,5 @@
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
-import { corsHeaders } from '../_shared/cors.ts';
+const corsHeaders = {\n  'Access-Control-Allow-Origin': Deno.env.get('APP_ORIGIN') ?? '*',\n  'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',\n  'Access-Control-Allow-Methods': 'POST, OPTIONS',\n};
 
 const MODEL = '@cf/black-forest-labs/flux-2-klein-4b';
 const MAX_SOURCE_BYTES = 5 * 1024 * 1024;
