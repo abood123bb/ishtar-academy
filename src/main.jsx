@@ -117,6 +117,11 @@ function App(){
   const [adminError,setAdminError] = useState("");
   const [adminSearch,setAdminSearch] = useState("");
   const [adminDecisionBusy,setAdminDecisionBusy] = useState("");
+  const [avatarPhoto,setAvatarPhoto] = useState("");
+  const [avatarNumber,setAvatarNumber] = useState("10");
+  const [avatarKit,setAvatarKit] = useState("home");
+  const [avatarSaved,setAvatarSaved] = useState(false);
+  const [avatarError,setAvatarError] = useState("");
 
   const isAdmin = role === "admin" || role === "staff";
   const normalizeIraqiPhone = value => {
@@ -293,6 +298,31 @@ function App(){
       return common.has(id)||playerOnly.has(id);
     })})).filter(g=>g.items.length);
   },[role,isAdmin]);
+  useEffect(()=>{
+    if(!session?.id) return;
+    try {
+      const saved=JSON.parse(localStorage.getItem("ishtar-avatar-"+session.id)||"null");
+      if(saved){setAvatarPhoto(saved.photo||"");setAvatarNumber(saved.number||"10");setAvatarKit(saved.kit||"home");setAvatarSaved(true);}
+    } catch {}
+  },[session?.id]);
+  const uploadAvatarPhoto = event => {
+    const file=event.target.files?.[0];
+    setAvatarError(""); setAvatarSaved(false);
+    if(!file) return;
+    if(!file.type.startsWith("image/")) {setAvatarError("اختار صورة بصيغة صورة فقط.");return;}
+    if(file.size>5*1024*1024) {setAvatarError("حجم الصورة لازم ما يتجاوز 5 ميگابايت.");return;}
+    const reader=new FileReader();
+    reader.onload=()=>setAvatarPhoto(String(reader.result||""));
+    reader.onerror=()=>setAvatarError("ما گدرنا نقرأ الصورة، جرّب صورة ثانية.");
+    reader.readAsDataURL(file);
+  };
+  const saveAvatarDraft = () => {
+    if(!avatarPhoto){setAvatarError("ارفع صورتك أولاً حتى نجهز شخصيتك.");return;}
+    try {
+      localStorage.setItem("ishtar-avatar-"+(session?.id||"guest"),JSON.stringify({photo:avatarPhoto,number:avatarNumber,kit:avatarKit,savedAt:new Date().toISOString()}));
+      setAvatarSaved(true); setAvatarError(""); notify("انحفظت معاينة شخصيتك على هذا الجهاز.");
+    } catch {setAvatarError("مساحة التخزين بالجهاز ممتلئة؛ اختار صورة أصغر.");}
+  };
   const page = featureContent[active] || ["نظرة عامة","منصة أكاديمية عشتار لكرة القدم"];
   const filtered = useMemo(()=>roleAllowed.map(g=>({...g,items:g.items.filter(i=>i[1].includes(query)||i[0].includes(query))})).filter(g=>g.items.length),[query,roleAllowed]);
   const choose = id => {setActive(id);setMobileOpen(false);setShowAdd(false);setEditingId(null);setDraft("");setDraftNote("");};
@@ -461,8 +491,31 @@ function App(){
           {active==="trial" && isAdmin && <div className="admin-special-panel"><div className="admin-special-head"><div><h3>طلبات الانضمام والتجربة</h3><p>راجع الطلبات التجريبية وغيّر حالتها لمتابعة دورة القبول.</p></div><span className="status-pill">{pageRecords.length} طلب</span></div>{pageRecords.length?pageRecords.map(item=><article className="record-row" key={item.id}><div className="record-mark"><UserPlus size={18}/></div><div className="record-main"><b>{item.title}</b><span>{item.note}</span><small>{item.date} · {item.status}</small></div><div className="record-actions"><button className="edit-record" onClick={()=>setRecordStatus("trial",item.id,"مقبول مبدئياً")}>قبول</button><button className="delete-record" onClick={()=>setRecordStatus("trial",item.id,"مرفوض")}>رفض</button></div></article>):<div className="admin-empty">لا توجد طلبات حالياً. الطلبات التي يرسلها اللاعبون ستظهر هنا بعد الربط بقاعدة بيانات حقيقية.</div>}</div>}
           {active==="trial" && !isAdmin && <form className="form-card" onSubmit={submitTrial}><h3>طلب حجز تجربة</h3><label>اسم اللاعب<input value={trialName} onChange={e=>setTrialName(e.target.value)} placeholder="اكتب الاسم الكامل" required/></label><label>الفئة العمرية<select value={trialCategory} onChange={e=>setTrialCategory(e.target.value)} required><option value="">اختر الفئة</option><option>براعم</option><option>أشبال</option><option>ناشئين</option><option>شباب</option><option>تحديد الإدارة</option></select></label><label>موعد التجربة<select value={trialSlot} onChange={e=>setTrialSlot(e.target.value)} required><option value="">اختر موعداً تجريبياً</option><option>الفترة الصباحية</option><option>الفترة المسائية</option><option>يحدد لاحقاً</option></select></label><button className="primary-btn" type="submit">حفظ طلب المعاينة</button><small>هذا نموذج محلي للتجربة وليس حجزاً مؤكداً لدى الأكاديمية.</small></form>}
           {active==="ai" && <div className="player-feature-grid ai-feature-grid">
-            <div className="character-stage"><div className="character-halo"><div className="character-silhouette"><UserRound size={76}/></div><span className="character-star"><Star size={18}/></span></div><span className="character-label">معاينة الشخصية الرياضية</span><h3>شخصيتك الكروية</h3><p>ارفع صورتك حتى نصمم شخصية رقمية بزي أكاديمية عشتار. تقدر تراجعها وتوافق عليها قبل اعتمادها.</p><button className="primary-btn" onClick={()=>notify("ميزة إنشاء الشخصية تحتاج ربط مزود ذكاء اصطناعي وموافقتك قبل أي معالجة للصورة")}> <Sparkles size={17}/> إنشاء شخصيتي</button></div>
-            <div className="feature-details"><h3>شلون تشتغل شخصيتك؟</h3><div className="feature-step"><b>01</b><div><strong>ارفع صورتك</strong><span>صورة واضحة للوجه، وتبقى خاصة بحسابك.</span></div></div><div className="feature-step"><b>02</b><div><strong>اختار الزي</strong><span>زي الأكاديمية الرسمي مع رقم قميصك.</span></div></div><div className="feature-step"><b>03</b><div><strong>راجع واعتمد</strong><span>ما تننشر الشخصية إلا بعد موافقتك.</span></div></div><div className="privacy-note"><ShieldCheck size={18}/> خصوصية الصورة وموافقة ولي الأمر مطلوبة للاعبين القاصرين.</div></div>
+            <div className="character-stage ai-builder">
+              <div className="avatar-preview-card">
+                {avatarPhoto ? <img src={avatarPhoto} alt="معاينة صورة اللاعب"/> : <div className="avatar-empty"><UserRound size={58}/><span>صورتك هنا</span></div>}
+                <div className={`avatar-kit-overlay ${avatarKit}`}><b>{avatarNumber||"10"}</b><span>ISHTAR</span></div>
+                <span className="avatar-crest"><img src={logo} alt="شعار أكاديمية عشتار"/></span>
+              </div>
+              <span className="character-label">مختبر شخصيتك الرياضية</span>
+              <h3>{avatarPhoto?"صورتك جاهزة للمعاينة":"خلّي صورتك تصير شخصية عشتار"}</h3>
+              <p>ارفع صورة واضحة للوجه، اختار الزي ورقم القميص، وشوف المعاينة قبل اعتمادها.</p>
+              <label className="avatar-upload-btn"><UserRound size={17}/>{avatarPhoto?"تغيير الصورة":"اختيار صورة من الجهاز"}<input type="file" accept="image/*" onChange={uploadAvatarPhoto}/></label>
+              {avatarError&&<div className="avatar-error">{avatarError}</div>}
+              <div className="avatar-customize">
+                <label>رقم القميص<input type="number" min="1" max="99" value={avatarNumber} onChange={e=>{setAvatarNumber(e.target.value);setAvatarSaved(false)}}/></label>
+                <label>الزي الرياضي<select value={avatarKit} onChange={e=>{setAvatarKit(e.target.value);setAvatarSaved(false)}}><option value="home">الزي الأساسي – كحلي</option><option value="away">الزي الاحتياطي – أبيض</option><option value="gold">زي التميّز – ذهبي</option></select></label>
+              </div>
+              <button className="primary-btn avatar-save-btn" onClick={saveAvatarDraft} disabled={!avatarPhoto}><Sparkles size={17}/> حفظ إعدادات شخصيتي</button>
+              {avatarSaved&&<small className="avatar-saved"><CheckCircle2 size={14}/> محفوظة على هذا الجهاز</small>}
+            </div>
+            <div className="feature-details"><h3>من صورتك إلى نجم عشتار</h3>
+              <div className="feature-step"><b>01</b><div><strong>ارفع صورتك</strong><span>صورة واضحة للوجه، بحد أقصى 5 ميگابايت.</span></div></div>
+              <div className="feature-step"><b>02</b><div><strong>خصص زيّك</strong><span>اختار الزي ورقم القميص مع شعار الأكاديمية الأصلي.</span></div></div>
+              <div className="feature-step"><b>03</b><div><strong>راجع ووافق</strong><span>ما تننشر أي شخصية قبل موافقتك الصريحة.</span></div></div>
+              <div className="privacy-note"><ShieldCheck size={18}/> صورتك ومعاينتك محفوظة محلياً على جهازك حالياً، وما تنرفع لخادم خارجي.</div>
+              <div className="avatar-ai-note"><Sparkles size={18}/><div><b>التوليد الواقعي بالذكاء الاصطناعي</b><span>واجهة التجهيز والمعاينة صارت جاهزة. إنشاء نسخة واقعية تحافظ على ملامح وجهك يحتاج ربط خدمة توليد آمنة من الخادم قبل تفعيل زر التوليد.</span></div></div>
+            </div>
           </div>}
           {active==="profile" && <div className="player-profile-view"><div className="profile-cover"><div className="profile-avatar-large"><UserRound size={54}/></div><div><span>ملف اللاعب</span><h2>{session?.name||"محمد أحمد علي"}</h2><p>رقم اللاعب #10 · فئة الناشئين · مهاجم</p></div><span className="verified-chip"><CheckCircle2 size={14}/> لاعب مسجل</span></div><div className="profile-metrics"><div><b>12</b><span>هدف</span></div><div><b>8</b><span>مباراة</span></div><div><b>92%</b><span>حضور</span></div><div><b>480 XP</b><span>نقاط التطور</span></div></div><div className="profile-lower"><section className="profile-info-card"><h3>معلوماتي الرياضية</h3><p><span>الفريق</span><b>فريق الناشئين</b></p><p><span>المركز</span><b>مهاجم</b></p><p><span>المدرب</span><b>الكابتن المسؤول</b></p><p><span>رقم القميص</span><b>#10</b></p></section><section className="profile-info-card"><h3>مستوى اللاعب</h3><div className="level-line"><b>المستوى 12</b><strong>80%</strong></div><div className="level-track"><i/></div><small>480 من 600 نقطة للوصول للمستوى التالي</small><button className="text-btn" onClick={()=>choose("performance")}>عرض تطوري الرياضي <ChevronLeft size={15}/></button></section></div></div>}
           {active==="store" && <div className="store-view"><div className="store-banner"><div><span>ISHTAR OFFICIAL COLLECTION</span><h2>جهّز نفسك<br/>بلباس الأبطال</h2><p>منتجات الأكاديمية الرسمية للاعبين والعائلة.</p><button className="gold-btn" onClick={()=>notify("المتجر في وضع المعاينة؛ إتمام الطلب يحتاج ربط المخزون والدفع")}>تصفح المجموعة <ChevronLeft size={16}/></button></div><div className="store-shirt"><ShieldCheck size={78}/><b>ISHTAR</b></div></div><div className="store-filters"><button className="selected">الكل</button><button>الأطقم</button><button>الملابس</button><button>الحقائب</button><button>الإكسسوارات</button></div><div className="product-grid"><article className="product-card"><div className="product-art shirt-art"><ShieldCheck size={54}/></div><b>قميص الأكاديمية الرسمي</b><span>كحلي · مقاسات متعددة</span><strong>20,000 د.ع</strong><button onClick={()=>notify("انضاف للسلة التجريبية")}>أضف إلى السلة <Plus size={14}/></button></article><article className="product-card"><div className="product-art bag-art"><Package size={54}/></div><b>حقيبة عشتار الرياضية</b><span>حقيبة تدريب متعددة الجيوب</span><strong>30,000 د.ع</strong><button onClick={()=>notify("انضاف للسلة التجريبية")}>أضف إلى السلة <Plus size={14}/></button></article><article className="product-card"><div className="product-art ball-art"><Trophy size={54}/></div><b>كرة تدريب عشتار</b><span>للتدريب اليومي</span><strong>18,000 د.ع</strong><button onClick={()=>notify("انضاف للسلة التجريبية")}>أضف إلى السلة <Plus size={14}/></button></article></div></div>}
