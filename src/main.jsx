@@ -174,7 +174,7 @@ function App(){
     if (!isBackendConfigured) { setLoginError("اتصال قاعدة البيانات غير مضبوط في نسخة التطبيق هذه."); return; }
     try {
       const loginValue = loginUser.trim().toLowerCase();
-      const isPhoneLogin = /^[+0-9() -]+$/.test(loginValue) && loginValue.replace(/\\D/g,"").length >= 7;
+      const isPhoneLogin = /^[+0-9() -]+$/.test(loginValue) && loginValue.replace(/\D/g,"").length >= 7;
       if (!isPhoneLogin && !/^[a-z0-9][a-z0-9._]{3,23}$/.test(loginValue)) throw new Error("تأكد من اسم المستخدم.");
       const credentials = isPhoneLogin
         ? { phone:normalizeIraqiPhone(loginValue), password:loginPass }
@@ -298,7 +298,7 @@ function App(){
         <button className="login-submit" type="submit">تسجيل الدخول <ChevronLeft size={18}/></button>
         {!managerMode&&<button type="button" className="login-back" onClick={()=>{setRegisterMode(true);setLoginError("")}}>إنشاء حساب لاعب جديد</button>}
       </form>}
-      <div className="login-footer">{!managerMode&&<span>دخول الإدارة: افتح رابط الأكاديمية وأضف ?manager=1</span>}<span>{isBackendConfigured?"اتصال Supabase مُهيأ":"وضع المعاينة — قاعدة البيانات غير مهيأة"}</span><span>© 2026 ISHTAR FOOTBALL ACADEMY</span><span>منصة الأكاديمية الرسمية</span></div>
+      <div className="login-footer"><span>{isBackendConfigured?"اتصال Supabase مُهيأ":"وضع المعاينة — قاعدة البيانات غير مهيأة"}</span><span>© 2026 ISHTAR FOOTBALL ACADEMY</span><span>منصة الأكاديمية الرسمية</span></div>
     </section>
     <aside className="login-side-note"><span>DISCIPLINE · PASSION · EXCELLENCE</span><h2>اصنع مستقبلك<br/><em>داخل الملعب.</em></h2><p>كل خطوة تصنع لاعباً أقوى. أهلاً بك في رحلتك مع أكاديمية عشتار.</p></aside>
   </div>;
