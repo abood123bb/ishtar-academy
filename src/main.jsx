@@ -208,8 +208,31 @@ function App(){
     } catch (err) { setLoginError(err.message || "تعذر إرسال طلب التسجيل."); }
   };
   const logout = async () => {
-    if (supabase) await supabase.auth.signOut();
-    setSession(null); setRole("player"); setLoginUser(""); setLoginPass(""); setActive("overview");
+    setLoginError("");
+    try {
+      if (supabase && isBackendConfigured) {
+        const { error } = await supabase.auth.signOut();
+        if (error) throw error;
+      }
+      setSession(null);
+      setRole("player");
+      setLoginUser("");
+      setLoginPass("");
+      setRegisterUsername("");
+      setRegisterName("");
+      setRegisterPhone("");
+      setRegisterFather("");
+      setRegisterGuardianPhone("");
+      setRegisterAge("");
+      setRegisterPosition("");
+      setActive("overview");
+      setMobileOpen(false);
+      setRegisterMode(true);
+      setLoginError("");
+    } catch (err) {
+      setLoginError(err?.message || "تعذر تسجيل الخروج. حاول مرة ثانية.");
+      notify("ما قدرنا نسجل خروجك؛ حاول مرة ثانية.");
+    }
   };
   const roleAllowed = useMemo(()=>{
     const common = new Set(["overview","discover","profile","training","attendance","performance","matches","achievements","videos","messages"]);
@@ -335,7 +358,8 @@ function App(){
           <button className="icon-btn" onClick={switchLang} title="تغيير اللغة"><Languages size={18}/><small>{lang==="ar"?"EN":"عربي"}</small></button>
           <button className="icon-btn notification" onClick={()=>notify("لا توجد إشعارات جديدة")}><Bell size={19}/><i/></button>
           <div className="top-divider"/>
-          <div className="user-mini"><div className="avatar">م</div><div><b>{session?.name || (isAdmin?"مدير الأكاديمية":role==="parent"?"ولي أمر اللاعب":role==="coach"?"الكابتن المسؤول":"محمد أحمد")}</b><span>{isAdmin?"مدير عام":role==="parent"?"ولي أمر":role==="coach"?"مدرب الفريق":"لاعب — فئة الناشئين"}</span></div><ChevronDown size={15}/></div>
+          <div className="user-mini"><div className="avatar">م</div><div><b>{session?.name || (isAdmin?"مدير الأكاديمية":role==="parent"?"ولي أمر اللاعب":role==="coach"?"مدرب الفريق":"محمد أحمد")}</b><span>{isAdmin?"مدير عام":role==="parent"?"ولي أمر":role==="coach"?"مدرب الفريق":"لاعب — فئة الناشئين"}</span></div></div>
+          <button className="logout-top" onClick={logout} title="تسجيل الخروج"><LogOut size={17}/><span>تسجيل الخروج</span></button>
         </div>
       </header>
       <div className="content">
