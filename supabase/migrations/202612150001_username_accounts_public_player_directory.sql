@@ -36,7 +36,7 @@ returns table (
   username text,
   display_name text,
   photo_path text,
-  position text,
+  "position" text,
   team_name text,
   achievements_count bigint
 )
