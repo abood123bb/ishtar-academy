@@ -168,7 +168,7 @@ Deno.serve(async (req) => {
       : kit === 'gold'
         ? 'Use a special black and antique-gold ISHTAR Academy training kit.'
         : 'Use the official ISHTAR Academy home jersey: black and white abstract graffiti brushstroke pattern, black collar and sleeves, small original ISHTAR Academy shield crest on the left chest, a small gold sportswear mark on the right chest, and the player jersey number on the front. Match the reference jersey design; do not invent another club crest or brand logo.';
-    const prompt = `Create a photorealistic full-body football academy player portrait based on the person in input image 0. Preserve the person's recognizable facial identity, face shape, skin tone, hair and age; do not beautify or change identity. The person is standing naturally in a professional football portrait studio, wearing shorts and socks matching the academy uniform. ${kitDescription} Jersey number: ${jersey_number}. Make the person look like the same real individual, not a generic model. Premium sports photography, realistic fabric and lighting, clean neutral dark-navy studio background, head and both feet visible, centered composition. No text, no watermark, no extra badges, no altered face.`;
+    const prompt = `Create a wholesome, non-sexual, photorealistic full-body football academy sports portrait. Use input image 0 only as a visual reference for the player's general appearance, hairstyle, and natural facial features; keep a respectful, age-appropriate appearance and a natural expression, without attempting exact identity replication. The player is standing naturally in a professional football portrait studio, wearing shorts and socks matching the academy uniform. ${kitDescription} Jersey number: ${jersey_number}. Premium sports photography, realistic fabric and lighting, clean neutral dark-navy studio background, head and both feet visible, centered composition. No text, no watermark, no extra badges.`;
 
     const form = new FormData();
     form.append('prompt', prompt);
@@ -182,6 +182,9 @@ Deno.serve(async (req) => {
     );
     if (!aiResponse.ok) {
       const detail = await aiResponse.text();
+      if (detail.includes('3030') || detail.toLowerCase().includes('output has been flagged')) {
+        throw new Error('رفضت خدمة الصور هذه الصورة أو وصف التوليد. جرّب صورة واضحة للاعب وحده، بإضاءة جيدة ومن دون فلاتر أو كتابة أو صور إضافية.');
+      }
       throw new Error(`Cloudflare AI failed (${aiResponse.status}): ${detail.slice(0, 500)}`);
     }
     const aiPayload = await aiResponse.json();
