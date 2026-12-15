@@ -112,6 +112,12 @@ function App(){
   const [trialName,setTrialName] = useState("");
   const [trialCategory,setTrialCategory] = useState("");
   const [trialSlot,setTrialSlot] = useState("");
+  const [adminPlayers,setAdminPlayers] = useState([]);
+  const [adminLoading,setAdminLoading] = useState(false);
+  const [adminError,setAdminError] = useState("");
+  const [adminSearch,setAdminSearch] = useState("");
+  const [adminDecisionBusy,setAdminDecisionBusy] = useState("");
+
   const isAdmin = role === "admin" || role === "staff";
   const normalizeIraqiPhone = value => {
     const digits = String(value || "").replace(/[^0-9+]/g, "");
@@ -233,6 +239,45 @@ function App(){
       setLoginError(err?.message || "تعذر تسجيل الخروج. حاول مرة ثانية.");
       notify("ما قدرنا نسجل خروجك؛ حاول مرة ثانية.");
     }
+  };
+  const loadAdminPlayers = async () => {
+    if (!isAdmin || !session?.id || !isBackendConfigured) return;
+    setAdminLoading(true); setAdminError("");
+    try {
+      const { data: players, error } = await supabase.from("players")
+        .select("id,profile_id,full_name,age,position,player_phone,emergency_contact_name,emergency_contact_phone,status,created_at,player_code,team_name")
+        .order("created_at", { ascending:false }).limit(500);
+      if (error) throw error;
+      const profileIds = [...new Set((players||[]).map(p=>p.profile_id).filter(Boolean))];
+      let profiles = [];
+      if (profileIds.length) {
+        const { data, error: profileError } = await supabase.from("profiles")
+          .select("id,username,display_name,status,role,created_at").in("id",profileIds);
+        if (profileError) throw profileError;
+        profiles = data || [];
+      }
+      const byId = Object.fromEntries(profiles.map(p=>[p.id,p]));
+      setAdminPlayers((players||[]).map(p=>({...p,profile:byId[p.profile_id]||null})));
+    } catch (err) {
+      setAdminError(err.message || "تعذر تحميل بيانات اللاعبين من قاعدة البيانات.");
+    } finally { setAdminLoading(false); }
+  };
+  useEffect(() => {
+    if (isAdmin && ["users","admin","overview"].includes(active)) loadAdminPlayers();
+  }, [isAdmin,active,session?.id]);
+  const reviewPlayer = async (player, decision) => {
+    const key = player.id + ":" + decision;
+    setAdminDecisionBusy(key); setAdminError("");
+    try {
+      const { error } = await supabase.rpc("admin_review_player_registration", {
+        target_player_id: player.id, decision
+      });
+      if (error) throw error;
+      notify(decision==="approved" ? "تمت الموافقة على تسجيل اللاعب وتفعيل ملفه." : "تم رفض طلب تسجيل اللاعب.");
+      await loadAdminPlayers();
+    } catch (err) {
+      setAdminError(err.message || "تعذر تحديث حالة اللاعب.");
+    } finally { setAdminDecisionBusy(""); }
   };
   const roleAllowed = useMemo(()=>{
     const common = new Set(["overview","discover","profile","training","attendance","performance","matches","achievements","videos","messages"]);
@@ -425,19 +470,31 @@ function App(){
           {active==="matches" && <div className="match-list"><article><div className="match-date">20 <small>ديسمبر</small></div><div className="match-teams"><b>أكاديمية عشتار</b><span>ضد نادي القوة</span><small>ملعب الأكاديمية · 5:00 مساءً</small></div><span className="match-status">قادمة</span></article><article><div className="match-date">14 <small>ديسمبر</small></div><div className="match-teams"><b>أكاديمية عشتار</b><span>ضد نادي المستقبل</span><small>مباراة سابقة</small></div><strong className="match-score">3 - 1</strong></article></div>}
           {active==="training" && <div className="training-list"><article><div className="training-day"><b>14</b><span>ديسمبر</span></div><div><b>تدريب المهارات الهجومية</b><span>السبت · 4:30 – 6:00 مساءً</span><small>الملعب الرئيسي · الكابتن المسؤول</small></div><span className="status-pill">مؤكد</span></article><article><div className="training-day"><b>17</b><span>ديسمبر</span></div><div><b>اللياقة والسرعة</b><span>الثلاثاء · 5:00 – 6:30 مساءً</span><small>الملعب الرئيسي · الكابتن المسؤول</small></div><span className="status-pill">مؤكد</span></article></div>}
           {active==="users" && isAdmin && <div className="admin-special-panel">
-            <div className="admin-special-head"><div><h3>طلبات تسجيل اللاعبين</h3><p>راجع بيانات اللاعب وولي الأمر قبل تفعيل الحساب. هذه الطلبات محفوظة محلياً في المعاينة فقط.</p></div><span className="status-pill">{pageRecords.length} طلب</span></div>
-            <div className="records-list">{pageRecords.length ? pageRecords.map(item=>{
-              let info={}; try{info=JSON.parse(item.note||"{}")}catch{}
-              return <article className="record-row player-registration-row" key={item.id}>
+            <div className="admin-special-head"><div><h3>إدارة اللاعبين وطلبات التسجيل</h3><p>هذه البيانات تُقرأ مباشرة من Supabase، وقرارات القبول والرفض تُحفظ في قاعدة البيانات.</p></div><button className="outline-btn" onClick={loadAdminPlayers} disabled={adminLoading}><Download size={15}/> تحديث البيانات</button></div>
+            <div className="admin-kpi-grid" style={{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(145px,1fr))",gap:12,margin:"18px 0"}}>
+              <div className="profile-info-card"><small>إجمالي اللاعبين</small><h2>{adminPlayers.length}</h2></div>
+              <div className="profile-info-card"><small>طلبات بانتظار المراجعة</small><h2>{adminPlayers.filter(p=>p.status==="pending"||p.profile?.status==="pending").length}</h2></div>
+              <div className="profile-info-card"><small>لاعبون مقبولون</small><h2>{adminPlayers.filter(p=>p.status==="approved").length}</h2></div>
+              <div className="profile-info-card"><small>حسابات مرفوضة</small><h2>{adminPlayers.filter(p=>p.status==="rejected"||p.profile?.status==="rejected").length}</h2></div>
+            </div>
+            <input value={adminSearch} onChange={e=>setAdminSearch(e.target.value)} placeholder="ابحث باسم اللاعب أو اسم المستخدم أو رقم الهاتف" style={{width:"100%",padding:14,border:"1px solid #dce3ec",borderRadius:12,marginBottom:14}}/>
+            {adminError&&<div className="login-error" role="alert">{adminError}</div>}
+            {adminLoading?<div className="admin-empty">جاري تحميل بيانات اللاعبين من قاعدة البيانات...</div>:
+              adminPlayers.filter(p=>[p.full_name,p.profile?.username,p.player_phone,p.emergency_contact_phone].some(v=>String(v||"").toLowerCase().includes(adminSearch.trim().toLowerCase()))).length
+              ? adminPlayers.filter(p=>[p.full_name,p.profile?.username,p.player_phone,p.emergency_contact_phone].some(v=>String(v||"").toLowerCase().includes(adminSearch.trim().toLowerCase()))).map(player=><article className="record-row player-registration-row" key={player.id}>
                 <div className="record-mark"><UserPlus size={18}/></div>
-                <div className="record-main"><b>{item.title}</b>
-                  <span>اسم الأب: {info.fatherName||"—"} · العمر: {info.age||"—"} سنة · المركز: {info.position||"—"}</span>
-                  <span>هاتف اللاعب: {info.playerPhone||"غير متوفر"} · هاتف ولي الأمر: {info.guardianPhone||"—"}</span>
-                  <small>{item.date} · {item.status}</small>
+                <div className="record-main"><b>{player.full_name}</b>
+                  <span>@{player.profile?.username||"بدون اسم مستخدم"} · العمر: {player.age||"—"} · المركز: {player.position||"—"}</span>
+                  <span>ولي الأمر: {player.emergency_contact_name||"—"} · هاتف التواصل: {player.emergency_contact_phone||"—"}</span>
+                  <small>حالة اللاعب: {player.status} · حالة الحساب: {player.profile?.status||"—"} · {new Date(player.created_at).toLocaleDateString("ar-IQ")}</small>
                 </div>
-                <div className="record-actions"><button className="edit-record" onClick={()=>approvePlayerRegistration(item.id)}>موافقة</button><button className="delete-record" onClick={()=>rejectPlayerRegistration(item.id)}>رفض</button></div>
-              </article>;
-            }):<div className="admin-empty">لا توجد طلبات تسجيل بعد. عند إرسال طلب من شاشة إنشاء الحساب سيظهر هنا.</div>}</div>
+                <div className="record-actions">
+                  {player.status!=="approved"&&<button className="edit-record" disabled={adminDecisionBusy===player.id+":approved"} onClick={()=>reviewPlayer(player,"approved")}>{adminDecisionBusy===player.id+":approved"?"...":"موافقة"}</button>}
+                  {player.status!=="rejected"&&<button className="delete-record" disabled={adminDecisionBusy===player.id+":rejected"} onClick={()=>reviewPlayer(player,"rejected")}>{adminDecisionBusy===player.id+":rejected"?"...":"رفض"}</button>}
+                </div>
+              </article>)
+              :<div className="admin-empty">{adminPlayers.length?"ماكو نتائج تطابق البحث.":"ماكو لاعبين مسجلين بقاعدة البيانات حالياً."}</div>}
+            <small style={{display:"block",marginTop:12,color:"#667085"}}>ملاحظة: أرقام التواصل تظهر للمدير المخوّل فقط ولا تدخل ضمن البحث العام.</small>
           </div>}
           {!(active==="ai" || active==="discover" || active==="users" || (active==="attendance" && !isAdmin) || (active==="trial" && !isAdmin) || active==="attendance" || active==="trial") && <div className="module-workspace">
             <div className="workspace-head"><div><span className="eyebrow">LOCAL PREVIEW WORKSPACE</span><h3>إدارة سجلات {page[0]}</h3><p>إضافة وتعديل وحذف السجلات في وضع المعاينة. البيانات محلية على هذا الجهاز وليست قاعدة بيانات الأكاديمية.</p></div><div className="workspace-actions"><button className="outline-btn" onClick={exportData} type="button"><Download size={15}/> نسخة احتياطية</button><button className="primary-btn" onClick={()=>{setEditingId(null);setDraft("");setDraftNote("");setShowAdd(v=>!v)}}><Plus size={17}/>{showAdd?"إلغاء":"إضافة سجل"}</button></div></div>
