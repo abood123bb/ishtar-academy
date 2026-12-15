@@ -66,3 +66,8 @@ body{background:#f7f9fc;color:#172b43}
   .player-registration-row .record-main { flex: 1 1 calc(100% - 54px); }
   .player-registration-row .record-actions { width: 100%; padding-inline-start: 52px; }
 }
+
+/* Always-visible account exit action */
+.logout-top{display:inline-flex;align-items:center;justify-content:center;gap:7px;min-height:38px;padding:0 12px;border:1px solid #e7dede;border-radius:9px;background:#fff;color:#985858;font:600 11px inherit;cursor:pointer;white-space:nowrap}
+.logout-top:hover{background:#fff7f6;border-color:#e7caca}
+@media(max-width:760px){.logout-top{width:38px;min-width:38px;padding:0}.logout-top span{display:none}.top-actions{gap:8px}}
