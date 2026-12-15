@@ -84,6 +84,7 @@ function App(){
   const [session,setSession] = useState(null);
   const [authLoading,setAuthLoading] = useState(true);
   const [loginUser,setLoginUser] = useState("");
+  const [registerUsername,setRegisterUsername] = useState("");
   const [managerMode] = useState(()=>new URLSearchParams(window.location.search).get("manager")==="1");
   const [directoryQuery,setDirectoryQuery] = useState("");
   const [directoryResults,setDirectoryResults] = useState([]);
@@ -172,8 +173,13 @@ function App(){
     e.preventDefault(); setLoginError("");
     if (!isBackendConfigured) { setLoginError("اتصال قاعدة البيانات غير مضبوط في نسخة التطبيق هذه."); return; }
     try {
-      const phone = normalizeIraqiPhone(loginUser);
-      const { data, error } = await supabase.auth.signInWithPassword({ phone, password:loginPass });
+      const loginValue = loginUser.trim().toLowerCase();
+      const isPhoneLogin = /^[+0-9() -]+$/.test(loginValue) && loginValue.replace(/\\D/g,"").length >= 7;
+      if (!isPhoneLogin && !/^[a-z0-9][a-z0-9._]{3,23}$/.test(loginValue)) throw new Error("تأكد من اسم المستخدم.");
+      const credentials = isPhoneLogin
+        ? { phone:normalizeIraqiPhone(loginValue), password:loginPass }
+        : { email:`${loginValue}@users.ishtar.invalid`, password:loginPass };
+      const { data, error } = await supabase.auth.signInWithPassword(credentials);
       if (error) throw error;
       await applyAuthUser(data.user);
     } catch (err) { setLoginError(err.message || "تعذر تسجيل الدخول. تحقق من الرقم وكلمة المرور."); }
@@ -182,11 +188,14 @@ function App(){
     e.preventDefault(); setLoginError("");
     if (!isBackendConfigured) { setLoginError("اتصال قاعدة البيانات غير مضبوط في نسخة التطبيق هذه."); return; }
     try {
+      const username = registerUsername.trim().toLowerCase();
+      if (!/^[a-z0-9][a-z0-9._]{3,23}$/.test(username)) throw new Error("اسم المستخدم غير صحيح. استخدم الحروف الإنجليزية والأرقام والنقطة والشرطة السفلية.");
+      if (loginPass.length < 8) throw new Error("كلمة المرور يجب أن تكون 8 خانات على الأقل.");
       const phone = normalizeIraqiPhone(registerGuardianPhone);
       if (!/^\+9647[0-9]{9}$/.test(phone)) throw new Error("اكتب رقم ولي الأمر العراقي بصيغة 07xxxxxxxxx.");
       const { data, error } = await supabase.auth.signUp({
-        phone, password:loginPass,
-        options:{ data:{ ishtar_registration:true, display_name:registerName.trim(), father_name:registerFather.trim(), guardian_phone:phone, player_phone:normalizeIraqiPhone(registerPhone), age:Number(registerAge), position:registerPosition } }
+        email:`${username}@users.ishtar.invalid`, password:loginPass,
+        options:{ data:{ ishtar_registration:true, username, display_name:registerName.trim(), father_name:registerFather.trim(), guardian_phone:phone, player_phone:normalizeIraqiPhone(registerPhone), age:Number(registerAge), position:registerPosition } }
       });
       if (error) throw error;
       if (data.session?.user) {
@@ -194,8 +203,7 @@ function App(){
         setRegisterMode(false);
         notify("تم إنشاء الحساب وإرسال طلب اللاعب للمراجعة.");
       } else {
-        setLoginError("تم إرسال رمز التحقق إلى هاتف ولي الأمر. أكمل التحقق من Supabase ثم سجّل الدخول بنفس الرقم وكلمة المرور.");
-        setRegisterMode(false);
+        setLoginError("الحساب انعمل، لكن تأكيد البريد الإلكتروني مفعّل في إعدادات Supabase. عطّله حتى يكتمل التسجيل بدون رمز.");
       }
     } catch (err) { setLoginError(err.message || "تعذر إرسال طلب التسجيل."); }
   };
@@ -204,7 +212,7 @@ function App(){
     setSession(null); setRole("player"); setLoginUser(""); setLoginPass(""); setActive("overview");
   };
   const roleAllowed = useMemo(()=>{
-    const common = new Set(["overview","profile","training","attendance","performance","matches","achievements","videos","messages"]);
+    const common = new Set(["overview","discover","profile","training","attendance","performance","matches","achievements","videos","messages"]);
     const playerOnly = new Set(["challenges","ai","trial","subscriptions","store"]);
     const parentOnly = new Set(["subscriptions"]);
     const coachOnly = new Set(["challenges","teams"]);
@@ -273,17 +281,18 @@ function App(){
       <div className="login-brand"><img src={logo} alt="الشعار الرسمي لأكاديمية عشتار"/><div><b>ISHTAR</b><span>FOOTBALL ACADEMY</span><small>EST. 2018</small></div></div>
       <div className="login-intro"><span className="login-kicker">WELCOME TO ISHTAR</span><h1>{managerMode?"دخول إدارة الأكاديمية":registerMode?"إنشاء حساب لاعب":"مرحباً بك في عائلة عشتار"}</h1><p>{managerMode?"بوابة خاصة بإدارة أكاديمية عشتار.":"سجّل دخولك لمتابعة رحلتك الرياضية وخدمات الأكاديمية."}</p></div>
       {registerMode ? <form className="login-form" onSubmit={register}>
+        <label>اسم المستخدم<input value={registerUsername} onChange={e=>setRegisterUsername(e.target.value.toLowerCase().replace(/[^a-z0-9._]/g,""))} placeholder="اسم مستخدم" autoComplete="username" minLength={4} maxLength={24} required/></label>
         <label>اسم اللاعب الكامل<input value={registerName} onChange={e=>setRegisterName(e.target.value)} placeholder="الاسم الثلاثي أو الكامل" required/></label>
         <label>اسم الأب<input value={registerFather} onChange={e=>setRegisterFather(e.target.value)} placeholder="اسم الأب" required/></label>
         <label>رقم هاتف اللاعب (إن وجد)<input value={registerPhone} onChange={e=>setRegisterPhone(e.target.value)} placeholder="07xxxxxxxxx" inputMode="tel"/></label>
-        <label>رقم هاتف ولي الأمر<input value={registerGuardianPhone} onChange={e=>setRegisterGuardianPhone(e.target.value)} placeholder="07xxxxxxxxx" inputMode="tel" required/></label>
+        <label>رقم هاتف الأب / ولي الأمر<input value={registerGuardianPhone} onChange={e=>setRegisterGuardianPhone(e.target.value)} placeholder="07xxxxxxxxx" inputMode="tel" required/><small>للتواصل مع الأكاديمية فقط، بدون رمز تحقق.</small></label>
         <label>العمر<input type="number" min="3" max="70" value={registerAge} onChange={e=>setRegisterAge(e.target.value)} placeholder="العمر بالسنوات" required/></label>
         <label>المركز الرياضي<select value={registerPosition} onChange={e=>setRegisterPosition(e.target.value)} required><option value="">اختر المركز</option><option>حارس مرمى</option><option>مدافع</option><option>وسط</option><option>جناح</option><option>مهاجم</option><option>لا أعرف مركزي بعد</option></select></label>
-        <label>كلمة المرور<input type="password" value={loginPass} onChange={e=>setLoginPass(e.target.value)} placeholder="أنشئ كلمة مرور" required minLength={6}/></label>
+        <label>كلمة المرور<input type="password" value={loginPass} onChange={e=>setLoginPass(e.target.value)} placeholder="أنشئ كلمة مرور" required minLength={8}/></label>
         {loginError&&<div className="login-error">{loginError}</div>}<button className="login-submit" type="submit">إرسال طلب التسجيل <ChevronLeft size={18}/></button>
         <button type="button" className="login-back" onClick={()=>{setRegisterMode(false);setLoginError("")}}>العودة إلى تسجيل الدخول</button>
       </form> : <form className="login-form" onSubmit={login}>
-        <label>رقم هاتف ولي الأمر<input autoComplete="username" inputMode="tel" value={loginUser} onChange={e=>setLoginUser(e.target.value)} placeholder="07xxxxxxxxx" required/></label>
+        <label>اسم المستخدم<input autoComplete="username" value={loginUser} onChange={e=>setLoginUser(e.target.value.toLowerCase().replace(/[^a-z0-9._]/g,""))} placeholder="اسم المستخدم" required/></label>
         <label>كلمة المرور<div className="password-field"><input autoComplete="current-password" type={showPassword?"text":"password"} value={loginPass} onChange={e=>setLoginPass(e.target.value)} placeholder="أدخل كلمة المرور" required/><button type="button" onClick={()=>setShowPassword(v=>!v)}>{showPassword?"إخفاء":"إظهار"}</button></div></label>
         {loginError&&<div className="login-error">{loginError}</div>}
         <button className="login-submit" type="submit">تسجيل الدخول <ChevronLeft size={18}/></button>
