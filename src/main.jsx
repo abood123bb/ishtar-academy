@@ -138,21 +138,28 @@ function App(){
     if (digits.startsWith("7")) return `+964${digits}`;
     return digits;
   };
-  const completePlayerProfile = async user => {
+  const completePlayerProfile = async (user, profile) => {
+    if (profile?.role !== "player") return;
     const meta = user?.user_metadata || {};
-    if (!meta.ishtar_registration) return;
     const { data: existing, error: lookupError } = await supabase.from("players").select("id").eq("profile_id", user.id).maybeSingle();
     if (lookupError) throw lookupError;
     if (existing) return;
+    const age = Number(meta.age);
+    let birthDate = null;
+    if (Number.isFinite(age) && age >= 3 && age <= 100) {
+      const d = new Date();
+      d.setFullYear(d.getFullYear() - age);
+      birthDate = d.toISOString().slice(0, 10);
+    }
     const { error } = await supabase.from("players").insert({
       profile_id: user.id,
-      full_name: meta.display_name || "لاعب عشتار",
+      full_name: meta.display_name || profile.display_name || "لاعب عشتار",
+      birth_date: birthDate,
       position: meta.position || null,
-      age: Number(meta.age) || null,
-      player_phone: meta.player_phone || null,
       emergency_contact_name: meta.father_name || null,
       emergency_contact_phone: meta.guardian_phone || user.phone || null,
-      status: "approved"
+      status: "approved",
+      joined_at: new Date().toISOString().slice(0, 10)
     });
     if (error) throw error;
   };
@@ -161,7 +168,7 @@ function App(){
     const { data: profile, error } = await supabase.from("profiles").select("id,role,display_name,status,preferred_language").eq("id", user.id).single();
     if (error) throw error;
     if (!profile || !["player","parent","coach","staff","admin"].includes(profile.role)) throw new Error("تعذر التحقق من صلاحية الحساب من قاعدة البيانات.");
-    await completePlayerProfile(user);
+    await completePlayerProfile(user, profile);
     if (managerMode && !["admin","staff"].includes(profile.role)) throw new Error("هذا الحساب ليس لديه صلاحية دخول الإدارة.");
     const next = { id:user.id, role:profile.role, name:profile.display_name || user.phone || "مستخدم عشتار", phone:user.phone };
     setSession(next); setRole(profile.role); setActive("overview");
