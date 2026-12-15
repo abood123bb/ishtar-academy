@@ -142,7 +142,7 @@ function App(){
       player_phone: meta.player_phone || null,
       emergency_contact_name: meta.father_name || null,
       emergency_contact_phone: meta.guardian_phone || user.phone || null,
-      status: "pending"
+      status: "approved"
     });
     if (error) throw error;
   };
@@ -207,7 +207,7 @@ function App(){
       if (data.session?.user) {
         await applyAuthUser(data.session.user);
         setRegisterMode(false);
-        notify("تم إنشاء الحساب وإرسال طلب اللاعب للمراجعة.");
+        notify("تم إنشاء حسابك بنجاح! أهلاً بيك بأكاديمية عشتار.");
       } else {
         setLoginError("الحساب انعمل، لكن تأكيد البريد الإلكتروني مفعّل في إعدادات Supabase. عطّله حتى يكتمل التسجيل بدون رمز.");
       }
