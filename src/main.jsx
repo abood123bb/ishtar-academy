@@ -195,6 +195,7 @@ function App(){
     if (!isBackendConfigured) { setLoginError("اتصال قاعدة البيانات غير مضبوط في نسخة التطبيق هذه."); return; }
     try {
       const username = registerUsername.trim().toLowerCase();
+      if (username === "ishtar") throw new Error("اسم المستخدم Ishtar محجوز للمدير العام ولا يمكن تسجيله كلاعب.");
       if (!/^[a-z0-9][a-z0-9._]{3,23}$/.test(username)) throw new Error("اسم المستخدم غير صحيح. استخدم الحروف الإنجليزية والأرقام والنقطة والشرطة السفلية.");
       if (loginPass.length < 8) throw new Error("كلمة المرور يجب أن تكون 8 خانات على الأقل.");
       const phone = normalizeIraqiPhone(registerGuardianPhone);
@@ -357,7 +358,7 @@ function App(){
         <label>العمر<input type="number" min="3" max="70" value={registerAge} onChange={e=>setRegisterAge(e.target.value)} placeholder="العمر بالسنوات" required/></label>
         <label>المركز الرياضي<select value={registerPosition} onChange={e=>setRegisterPosition(e.target.value)} required><option value="">اختر المركز</option><option>حارس مرمى</option><option>مدافع</option><option>وسط</option><option>جناح</option><option>مهاجم</option><option>لا أعرف مركزي بعد</option></select></label>
         <label>كلمة المرور<input type="password" value={loginPass} onChange={e=>setLoginPass(e.target.value)} placeholder="أنشئ كلمة مرور" required minLength={8}/></label>
-        {loginError&&<div className="login-error">{loginError}</div>}<button className="login-submit" type="submit">إرسال طلب التسجيل <ChevronLeft size={18}/></button>
+        {loginError&&<div className="login-error">{loginError}</div>}<button className="login-submit" type="submit">إنشاء الحساب والدخول مباشرة <ChevronLeft size={18}/></button>
         <button type="button" className="login-back" onClick={()=>{setRegisterMode(false);setLoginError("")}}>العودة إلى تسجيل الدخول</button>
       </form> : <form className="login-form" onSubmit={login}>
         <label>اسم المستخدم<input autoComplete="username" value={loginUser} onChange={e=>setLoginUser(e.target.value.toLowerCase().replace(/[^a-z0-9._]/g,""))} placeholder="اسم المستخدم" required/></label>
