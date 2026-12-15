@@ -126,7 +126,6 @@ Deno.serve(async (req) => {
       }
     }
 
-    if (playerError) console.error('AI character own-player lookup failed:', playerError.message);
     if (!player) {
       return Response.json({
         error: profileRole && profileRole !== 'parent'
