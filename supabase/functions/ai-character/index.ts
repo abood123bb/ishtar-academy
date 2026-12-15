@@ -30,29 +30,60 @@ Deno.serve(async (req) => {
 
     const body = await req.json();
     const { player_id, source_photo_path, consent, guardian_consent, jersey_number = 10, kit = 'home' } = body;
-    if (!player_id || !source_photo_path || consent !== true) {
+    if (!source_photo_path || consent !== true) {
       return Response.json({ error: 'ارفع الصورة ووافق على استخدامها قبل التوليد.' }, { status: 400, headers: corsHeaders });
     }
     if (typeof jersey_number !== 'number' || jersey_number < 1 || jersey_number > 99) {
       return Response.json({ error: 'رقم القميص لازم يكون بين 1 و99.' }, { status: 400, headers: corsHeaders });
     }
-    // Resolve the signed-in player's own record from the authenticated user first.
-    // This avoids relying on a stale/mismatched player_id sent by an older client build.
+    // Resolve the signed-in user's authoritative profile and player record on the server.
+    // Never depend on a player_id supplied by a potentially stale browser session.
     let player: any = null;
-    let playerError: any = null;
+    let profileRole: string | null = null;
     const { data: ownPlayer, error: ownPlayerError } = await admin.from('players')
       .select('id,birth_date,profile_id,full_name')
       .eq('profile_id', user.id).maybeSingle();
+    if (ownPlayerError) {
+      throw new Error(`تعذر قراءة سجل اللاعب من قاعدة البيانات: ${ownPlayerError.message}`);
+    }
     player = ownPlayer;
-    playerError = ownPlayerError;
 
-    // Repair older player accounts that have a profile but no players row.
-    // Only accounts whose authoritative database role is player may self-create this row.
-    if (!player && !playerError) {
+    if (!player) {
       const { data: accountProfile, error: accountProfileError } = await admin
-        .from('profiles').select('id,role,display_name').eq('id', user.id).maybeSingle();
-      if (accountProfileError) console.error('AI character profile lookup failed:', accountProfileError.message);
-      if (accountProfile?.role === 'player') {
+        .from('profiles').select('id,role,display_name,username').eq('id', user.id).maybeSingle();
+      if (accountProfileError) {
+        throw new Error(`تعذر التحقق من نوع الحساب: ${accountProfileError.message}`);
+      }
+
+      let resolvedProfile = accountProfile;
+      if (!resolvedProfile) {
+        const meta = user.user_metadata ?? {};
+        const username = String(meta.username || '').trim().toLowerCase();
+        if (username === 'ishtar') {
+          throw new Error('حساب المدير العام لا يمكن استخدامه كحساب لاعب.');
+        }
+        const { error: profileCreateError } = await admin.from('profiles').insert({
+          id: user.id,
+          phone: user.phone ?? null,
+          display_name: String(meta.display_name || user.phone || 'لاعب عشتار'),
+          email: user.email ?? null,
+          username: username || null,
+          role: 'player',
+          status: 'approved'
+        });
+        if (profileCreateError) {
+          throw new Error(`تعذر إنشاء ملف الحساب: ${profileCreateError.message}`);
+        }
+        const { data: createdProfile, error: createdProfileError } = await admin
+          .from('profiles').select('id,role,display_name,username').eq('id', user.id).single();
+        if (createdProfileError || !createdProfile) {
+          throw new Error(`تعذر استرجاع ملف الحساب بعد إنشائه: ${createdProfileError?.message || 'profile missing'}`);
+        }
+        resolvedProfile = createdProfile;
+      }
+
+      profileRole = resolvedProfile.role;
+      if (resolvedProfile.role === 'player') {
         const meta = user.user_metadata ?? {};
         const age = Number(meta.age);
         let birthDate: string | null = null;
@@ -63,7 +94,7 @@ Deno.serve(async (req) => {
         }
         const { data: repairedPlayer, error: repairError } = await admin.from('players').insert({
           profile_id: user.id,
-          full_name: String(meta.display_name || accountProfile.display_name || user.phone || 'لاعب عشتار'),
+          full_name: String(meta.display_name || resolvedProfile.display_name || user.phone || 'لاعب عشتار'),
           birth_date: birthDate,
           position: meta.position || null,
           emergency_contact_name: meta.father_name || null,
@@ -71,15 +102,17 @@ Deno.serve(async (req) => {
           status: 'approved',
           joined_at: new Date().toISOString().slice(0, 10)
         }).select('id,birth_date,profile_id,full_name').single();
-        if (repairError) console.error('AI character player repair failed:', repairError.message);
-        else player = repairedPlayer;
+        if (repairError) {
+          throw new Error(`تعذر إنشاء سجل اللاعب: ${repairError.message}`);
+        }
+        player = repairedPlayer;
       }
     }
 
     // Parent accounts may act only on a player explicitly linked to them.
     if (!player && player_id) {
       const { data: requestedPlayer, error: requestedPlayerError } = await admin.from('players')
-        .select('id,age,birth_date,profile_id,full_name')
+        .select('id,birth_date,profile_id,full_name')
         .eq('id', player_id).maybeSingle();
       if (requestedPlayerError) {
         console.error('AI character player lookup failed:', requestedPlayerError.message);
@@ -96,8 +129,10 @@ Deno.serve(async (req) => {
     if (playerError) console.error('AI character own-player lookup failed:', playerError.message);
     if (!player) {
       return Response.json({
-        error: 'ما لقينا ملف لاعب مرتبط بهذا الحساب. سجّل خروج وادخل من جديد، وإذا استمرت المشكلة يحتاج ربط الحساب بملف اللاعب.',
-        code: 'PLAYER_PROFILE_NOT_FOUND'
+        error: profileRole && profileRole !== 'parent'
+          ? 'هذا الحساب ليس مسجلاً كحساب لاعب. سجّل الدخول بحساب اللاعب أو تواصل مع إدارة الأكاديمية.'
+          : 'ما لقينا لاعباً مرتبطاً بهذا الحساب. إذا كان الحساب لولي أمر، يجب ربط اللاعب به من الإدارة.',
+        code: profileRole && profileRole !== 'parent' ? 'PLAYER_ACCOUNT_REQUIRED' : 'PLAYER_PROFILE_NOT_FOUND'
       }, { status: 404, headers: corsHeaders });
     }
     const metadataAge = Number(user.user_metadata?.age || 0);
