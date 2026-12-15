@@ -345,7 +345,18 @@ function App(){
       const {error:uploadError}=await supabase.storage.from("player-private").upload(path,blob,{contentType:blob.type,upsert:false});
       if(uploadError) throw uploadError;
       const {data,error}=await supabase.functions.invoke("ai-character",{body:{player_id:player.id,source_photo_path:path,consent:true,guardian_consent:guardianConsent,jersey_number:Number(avatarNumber)||10,kit:avatarKit}});
-      if(error) throw error;
+      if(error) {
+        let detail = error.message || "فشل طلب إنشاء الشخصية.";
+        try {
+          const response = error.context;
+          if (response && typeof response.clone === "function") {
+            const payload = await response.clone().json();
+            if (payload?.error) detail = payload.error;
+            if (payload?.code) detail += " (" + payload.code + ")";
+          }
+        } catch {}
+        throw new Error(detail);
+      }
       if(data?.error) throw new Error(data.error);
       if(!data?.image_url) throw new Error("ما وصلتنا صورة الشخصية من خدمة التوليد.");
       setGeneratedAvatar(data.image_url);setAvatarSaved(true);notify("تم إنشاء شخصيتك الرياضية بالذكاء الاصطناعي!");
