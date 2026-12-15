@@ -87,7 +87,7 @@ Deno.serve(async (req) => {
     if (!['image/jpeg', 'image/png', 'image/webp'].includes(photoFile.type)) throw new Error('صيغة الصورة غير مدعومة.');
 
     const { data: job, error: jobError } = await admin.from('ai_character_jobs').insert({
-      player_id,
+      player_id: player.id,
       requested_by: user.id,
       source_photo_path: cleanPath,
       consent_confirmed_at: new Date().toISOString(),
