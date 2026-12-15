@@ -36,15 +36,39 @@ Deno.serve(async (req) => {
     if (typeof jersey_number !== 'number' || jersey_number < 1 || jersey_number > 99) {
       return Response.json({ error: 'رقم القميص لازم يكون بين 1 و99.' }, { status: 400, headers: corsHeaders });
     }
-    const { data: player, error: playerError } = await admin.from('players')
+    // Resolve the signed-in player's own record from the authenticated user first.
+    // This avoids relying on a stale/mismatched player_id sent by an older client build.
+    let player: any = null;
+    let playerError: any = null;
+    const { data: ownPlayer, error: ownPlayerError } = await admin.from('players')
       .select('id,age,birth_date,profile_id,full_name')
-      .eq('id', player_id).single();
-    if (playerError || !player) return Response.json({ error: 'ملف اللاعب غير موجود.' }, { status: 404, headers: corsHeaders });
+      .eq('profile_id', user.id).maybeSingle();
+    player = ownPlayer;
+    playerError = ownPlayerError;
 
-    const { data: parentLink } = await admin.from('parent_player_links')
-      .select('id').eq('player_id', player_id).eq('parent_profile_id', user.id).eq('status', 'approved').maybeSingle();
-    if (player.profile_id !== user.id && !parentLink) {
-      return Response.json({ error: 'ما عندك صلاحية استخدام صورة هذا اللاعب.' }, { status: 403, headers: corsHeaders });
+    // Parent accounts may act only on a player explicitly linked to them.
+    if (!player && player_id) {
+      const { data: requestedPlayer, error: requestedPlayerError } = await admin.from('players')
+        .select('id,age,birth_date,profile_id,full_name')
+        .eq('id', player_id).maybeSingle();
+      if (requestedPlayerError) {
+        console.error('AI character player lookup failed:', requestedPlayerError.message);
+      }
+      if (requestedPlayer) {
+        const { data: parentLink, error: parentLinkError } = await admin.from('parent_player_links')
+          .select('id').eq('player_id', requestedPlayer.id)
+          .eq('parent_profile_id', user.id).eq('status', 'approved').maybeSingle();
+        if (parentLinkError) console.error('AI character parent-link lookup failed:', parentLinkError.message);
+        if (parentLink) player = requestedPlayer;
+      }
+    }
+
+    if (playerError) console.error('AI character own-player lookup failed:', playerError.message);
+    if (!player) {
+      return Response.json({
+        error: 'ما لقينا ملف لاعب مرتبط بهذا الحساب. سجّل خروج وادخل من جديد، وإذا استمرت المشكلة يحتاج ربط الحساب بملف اللاعب.',
+        code: 'PLAYER_PROFILE_NOT_FOUND'
+      }, { status: 404, headers: corsHeaders });
     }
     const calculatedAge = player.birth_date
       ? Math.floor((Date.now() - new Date(player.birth_date).getTime()) / 31557600000)
