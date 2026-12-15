@@ -46,7 +46,10 @@ jobs:
       - name: Upload app
         uses: actions/upload-pages-artifact@v4
         with:
+          name: ishtar-pages-${{ github.run_id }}
           path: dist
       - name: Deploy app
         id: deployment
         uses: actions/deploy-pages@v5
+        with:
+          artifact_name: ishtar-pages-${{ github.run_id }}
