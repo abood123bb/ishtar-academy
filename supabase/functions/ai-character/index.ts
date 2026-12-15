@@ -5,7 +5,7 @@ const corsHeaders = {
   'Access-Control-Allow-Methods': 'POST, OPTIONS',
 };
 
-const MODEL = '@cf/black-forest-labs/flux-2-klein-4b';
+const MODEL = '@cf/black-forest-labs/flux-2-klein-9b';
 const MAX_SOURCE_BYTES = 5 * 1024 * 1024;
 
 Deno.serve(async (req) => {
