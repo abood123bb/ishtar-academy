@@ -99,3 +99,7 @@ body{background:#f7f9fc;color:#172b43}
 .avatar-ai-note b{font-size:11px;color:#765d31}
 .avatar-ai-note span{font-size:10px;line-height:1.8;color:#786e5a}
 @media(max-width:760px){.avatar-preview-card{height:285px}.avatar-customize{grid-template-columns:1fr 1fr}}
+
+.avatar-consent{display:flex;align-items:flex-start;gap:8px;width:100%;max-width:360px;color:#64748b;font-size:10px;line-height:1.8;text-align:right}
+.avatar-consent input{margin:3px 0 0;accent-color:#142d4e;flex:0 0 auto}
+.avatar-save-btn:disabled{opacity:.5}
