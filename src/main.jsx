@@ -219,6 +219,25 @@ function App(){
   const page = featureContent[active] || ["نظرة عامة","منصة أكاديمية عشتار لكرة القدم"];
   const filtered = useMemo(()=>roleAllowed.map(g=>({...g,items:g.items.filter(i=>i[1].includes(query)||i[0].includes(query))})).filter(g=>g.items.length),[query,roleAllowed]);
   const choose = id => {setActive(id);setMobileOpen(false);setShowAdd(false);setEditingId(null);setDraft("");setDraftNote("");};
+  const searchDirectory = async e => {
+    e.preventDefault();
+    if (!directoryQuery.trim() || directoryQuery.trim().length < 2) return;
+    setDirectoryLoading(true); setPublicPlayer(null);
+    try {
+      const { data, error } = await supabase.rpc("search_public_players", { search_text: directoryQuery.trim() });
+      if (error) throw error;
+      setDirectoryResults(data || []);
+    } catch (err) { notify(err.message || "تعذر البحث حالياً."); }
+    finally { setDirectoryLoading(false); }
+  };
+  const openPublicPlayer = async player => {
+    setPublicPlayer({ loading:true });
+    try {
+      const { data, error } = await supabase.rpc("get_public_player_profile", { target_player_id: player.player_id });
+      if (error) throw error;
+      setPublicPlayer(data || null);
+    } catch (err) { setPublicPlayer(null); notify(err.message || "تعذر فتح الملف."); }
+  };
   const pageRecords = records[active] || [];
   const persistRecords = next => { setRecords(next); localStorage.setItem("ishtar-demo-records",JSON.stringify(next)); };
   const saveRecord = (e)=>{e.preventDefault();if(!draft.trim())return;const item={id:editingId||Date.now(),title:draft.trim(),note:draftNote.trim(),date:new Date().toLocaleDateString("ar-IQ"),status:"مسجل"};const rows=editingId?pageRecords.map(x=>x.id===editingId?{...x,...item}:x):[item,...pageRecords];persistRecords({...records,[active]:rows});setDraft("");setDraftNote("");setShowAdd(false);setEditingId(null);notify(editingId?"تم تحديث السجل في المعاينة":"تم حفظ السجل على هذا الجهاز في وضع المعاينة");};
@@ -316,6 +335,25 @@ function App(){
           <div className="welcome-actions"><button className="outline-btn" onClick={()=>notify("سيتم فتح دليل الاستخدام عند اكتمال ربط المحتوى")}><FileText size={16}/> دليل الاستخدام</button><button className="primary-btn" onClick={()=>choose(isAdmin?"users":"trial")}><Plus size={17}/>{isAdmin?"إضافة لاعب":"احجز تجربة"}</button></div>
         </div>
 
+        {active==="discover" && <div className="admin-special-panel" style={{marginTop:24}}>
+          <div className="admin-special-head"><div><h3>اكتشف لاعبي عشتار</h3><p>ابحث بالاسم أو اسم المستخدم لعرض الملف الرياضي والإنجازات المنشورة فقط.</p></div></div>
+          <form onSubmit={searchDirectory} style={{display:"flex",gap:10,margin:"18px 0",flexWrap:"wrap"}}>
+            <input value={directoryQuery} onChange={e=>setDirectoryQuery(e.target.value)} placeholder="اكتب اسم اللاعب أو اسم المستخدم" style={{flex:"1 1 220px",minWidth:0,padding:14,border:"1px solid #dce3ec",borderRadius:12}}/>
+            <button className="primary-btn" type="submit" disabled={directoryLoading}>{directoryLoading?"جاري البحث...":"بحث"}</button>
+          </form>
+          {publicPlayer && (publicPlayer.loading ? <p>جاري فتح الملف...</p> : <section className="profile-info-card" style={{marginBottom:18}}>
+            <button className="text-btn" onClick={()=>setPublicPlayer(null)}>رجوع إلى النتائج</button>
+            <div className="profile-cover" style={{marginTop:12}}><div className="profile-avatar-large"><UserRound size={42}/></div><div><span>ملف لاعب</span><h2>{publicPlayer.display_name}</h2><p>@{publicPlayer.username}</p></div></div>
+            <div className="profile-lower"><p><b>المركز:</b> {publicPlayer.position || "غير محدد"}</p><p><b>الفريق:</b> {publicPlayer.team_name || "غير محدد"}</p><p><b>رقم القميص:</b> {publicPlayer.jersey_number || "—"}</p></div>
+            <h3>الإنجازات</h3>{(publicPlayer.achievements||[]).length ? (publicPlayer.achievements||[]).map((a,i)=><article className="record-row" key={i}><div className="record-mark"><Trophy size={18}/></div><div className="record-main"><b>{a.name}</b><span>{a.description||"إنجاز معتمد"}</span></div></article>) : <p>لا توجد إنجازات منشورة حالياً.</p>}
+          </section>)}
+          {!publicPlayer && directoryResults.length>0 && <div className="records-list">{directoryResults.map(player=><article className="record-row" key={player.player_id}>
+            <div className="record-mark"><UserRound size={18}/></div><div className="record-main"><b>{player.display_name}</b><span>@{player.username} · {player.position||"لاعب عشتار"}</span><small>{player.team_name||"بدون فريق"} · {player.achievements_count||0} إنجاز</small></div><div className="record-actions"><button className="edit-record" onClick={()=>openPublicPlayer(player)}>عرض الملف</button></div>
+          </article>)}</div>}
+          {!publicPlayer && directoryQuery.length>=2 && !directoryLoading && directoryResults.length===0 && <div className="admin-empty">ما لقينا لاعبين مطابقين. تأكد أن اللاعب وافقت الإدارة على نشر ملفه.</div>}
+          <small style={{display:"block",marginTop:14,color:"#667085"}}>رقم الأب وبيانات الاتصال والبيانات الخاصة ما تظهر بالبحث العام.</small>
+        </div>}
+
         {active==="overview" ? <>
           <div className="hero-banner">
             <div className="hero-copy"><span className="hero-kicker">{isAdmin?"ISHTAR MANAGEMENT PORTAL":role==="coach"?"COACH PERFORMANCE CENTER":role==="parent"?"FAMILY & PLAYER PORTAL":"YOUR JOURNEY. YOUR GAME."}</span><h2>{isAdmin?"إدارة الأكاديمية":role==="coach"?"قُد الفريق نحو":role==="parent"?"تابع رحلة ابنك":"اصنع مستقبلك"}<br/><em>{isAdmin?"بكل تفاصيلها.":role==="coach"?"التميّز.":role==="parent"?"خطوة بخطوة.":"داخل الملعب."}</em></h2><p>{isAdmin?"مركز الإدارة لمتابعة اللاعبين والفرق والاشتراكات والعمليات اليومية.":role==="coach"?"تابع لاعبيك وحضورهم وتقييماتهم وخططهم التدريبية.":role==="parent"?"تابع التدريبات والحضور والتطور الرياضي والاشتراكات لأبنائك.":"كل تدريب يقربك من هدفك. تابع تطورك وكن جزءاً من عائلة عشتار."}</p><button onClick={()=>choose(isAdmin?"users":role==="coach"?"teams":role==="parent"?"profile":"training")}>{isAdmin?"إدارة اللاعبين":role==="coach"?"عرض الفرق المسندة":role==="parent"?"متابعة اللاعبين":"استكشف جدولك التدريبي"} <ArrowUpLeft size={16}/></button></div>
@@ -368,7 +406,7 @@ function App(){
               </article>;
             }):<div className="admin-empty">لا توجد طلبات تسجيل بعد. عند إرسال طلب من شاشة إنشاء الحساب سيظهر هنا.</div>}</div>
           </div>}
-          {!(active==="ai" || active==="users" || (active==="attendance" && !isAdmin) || (active==="trial" && !isAdmin) || active==="attendance" || active==="trial") && <div className="module-workspace">
+          {!(active==="ai" || active==="discover" || active==="users" || (active==="attendance" && !isAdmin) || (active==="trial" && !isAdmin) || active==="attendance" || active==="trial") && <div className="module-workspace">
             <div className="workspace-head"><div><span className="eyebrow">LOCAL PREVIEW WORKSPACE</span><h3>إدارة سجلات {page[0]}</h3><p>إضافة وتعديل وحذف السجلات في وضع المعاينة. البيانات محلية على هذا الجهاز وليست قاعدة بيانات الأكاديمية.</p></div><div className="workspace-actions"><button className="outline-btn" onClick={exportData} type="button"><Download size={15}/> نسخة احتياطية</button><button className="primary-btn" onClick={()=>{setEditingId(null);setDraft("");setDraftNote("");setShowAdd(v=>!v)}}><Plus size={17}/>{showAdd?"إلغاء":"إضافة سجل"}</button></div></div>
             {showAdd && <form className="form-card workspace-form" onSubmit={saveRecord}><h3>{editingId?"تعديل السجل":"إضافة سجل جديد"}</h3><label>العنوان أو الاسم<input value={draft} onChange={e=>setDraft(e.target.value)} placeholder="اكتب البيانات الأساسية" required/></label><label>التفاصيل<textarea value={draftNote} onChange={e=>setDraftNote(e.target.value)} placeholder="ملاحظات أو تفاصيل إضافية" rows="3"/></label><div className="form-actions"><button className="primary-btn" type="submit"><CheckCircle2 size={17}/> {editingId?"حفظ التعديلات":"حفظ في المعاينة"}</button><button className="outline-btn" type="button" onClick={()=>{setShowAdd(false);setEditingId(null);setDraft("");setDraftNote("")}}>إلغاء</button></div></form>}
             <div className="records-list">{pageRecords.length===0?<div className="empty-records"><ClipboardList size={28}/><b>ماكو سجلات مضافة بعد</b><span>استخدم زر إضافة سجل حتى تجرب إدارة هذه الوحدة.</span></div>:pageRecords.map(item=><article className="record-row" key={item.id}><div className="record-mark"><FileText size={18}/></div><div className="record-main"><b>{item.title}</b><span>{item.note||"بدون تفاصيل إضافية"}</span><small>{item.date} · {item.status}</small></div><div className="record-actions"><button className="edit-record" onClick={()=>startEdit(item)} aria-label="تعديل السجل"><Pencil size={16}/></button><button className="delete-record" onClick={()=>removeRecord(item.id)} aria-label="حذف السجل"><X size={17}/></button></div></article>)}</div>
