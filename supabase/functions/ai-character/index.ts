@@ -1,24 +1,124 @@
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
 import { corsHeaders } from '../_shared/cors.ts';
-// Provider-neutral job creation. A real image provider is intentionally not called until configured and approved.
+
+const MODEL = '@cf/black-forest-labs/flux-2-klein-4b';
+const MAX_SOURCE_BYTES = 5 * 1024 * 1024;
+
 Deno.serve(async (req) => {
-  if(req.method==='OPTIONS') return new Response('ok',{headers:corsHeaders});
+  if (req.method === 'OPTIONS') return new Response('ok', { headers: corsHeaders });
+  if (req.method !== 'POST') return Response.json({ error: 'Method not allowed' }, { status: 405, headers: corsHeaders });
+
+  let jobId: string | null = null;
   try {
-    const url=Deno.env.get('SUPABASE_URL')!,anon=Deno.env.get('SUPABASE_ANON_KEY')!,service=Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!;
-    const auth=req.headers.get('Authorization')??'';
-    const client=createClient(url,anon,{global:{headers:{Authorization:auth}}});
-    const admin=createClient(url,service);
-    const {data:{user}}=await client.auth.getUser(); if(!user) return new Response('Unauthorized',{status:401,headers:corsHeaders});
-    const {player_id,source_photo_path,consent,guardian_consent}=await req.json();
-    if(!player_id||!source_photo_path||consent!==true) return new Response('Player, private photo and explicit consent are required',{status:400,headers:corsHeaders});
-    const {data:player}=await admin.from('players').select('id,birth_date,profile_id').eq('id',player_id).single();
-    if(!player) return new Response('Player not found',{status:404,headers:corsHeaders});
-    const {data:link}=await admin.from('parent_player_links').select('id').eq('player_id',player_id).eq('parent_profile_id',user.id).eq('status','approved').maybeSingle();
-    if(player.profile_id!==user.id&&!link) return new Response('Player access denied',{status:403,headers:corsHeaders});
-    const age=player.birth_date?Math.floor((Date.now()-new Date(player.birth_date).getTime())/31557600000):null;
-    if((age===null||age<18)&&guardian_consent!==true) return new Response('Guardian consent required for minors',{status:400,headers:corsHeaders});
-    const {data,error}=await admin.from('ai_character_jobs').insert({player_id,requested_by:user.id,source_photo_path,consent_confirmed_at:new Date().toISOString(),guardian_consent_confirmed_at:guardian_consent?new Date().toISOString():null,status:'awaiting_provider'}).select('id,status').single();
-    if(error) throw error;
-    return Response.json({job_id:data.id,status:data.status,message:'Request saved. No image provider was called.'},{headers:corsHeaders});
-  }catch(e){return Response.json({error:String(e)},{status:400,headers:corsHeaders});}
+    const supabaseUrl = Deno.env.get('SUPABASE_URL');
+    const anonKey = Deno.env.get('SUPABASE_ANON_KEY');
+    const serviceKey = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY');
+    const accountId = Deno.env.get('CLOUDFLARE_ACCOUNT_ID');
+    const apiToken = Deno.env.get('CLOUDFLARE_API_TOKEN');
+    if (!supabaseUrl || !anonKey || !serviceKey) throw new Error('Supabase server configuration is incomplete.');
+    if (!accountId || !apiToken) throw new Error('خدمة إنشاء الشخصية غير مربوطة بعد. أضف أسرار Cloudflare إلى إعدادات الخادم.');
+
+    const authorization = req.headers.get('Authorization') ?? '';
+    const userClient = createClient(supabaseUrl, anonKey, { global: { headers: { Authorization: authorization } } });
+    const admin = createClient(supabaseUrl, serviceKey);
+    const { data: { user }, error: authError } = await userClient.auth.getUser();
+    if (authError || !user) return Response.json({ error: 'Unauthorized' }, { status: 401, headers: corsHeaders });
+
+    const body = await req.json();
+    const { player_id, source_photo_path, consent, guardian_consent, jersey_number = 10, kit = 'home' } = body;
+    if (!player_id || !source_photo_path || consent !== true) {
+      return Response.json({ error: 'ارفع الصورة ووافق على استخدامها قبل التوليد.' }, { status: 400, headers: corsHeaders });
+    }
+    if (typeof jersey_number !== 'number' || jersey_number < 1 || jersey_number > 99) {
+      return Response.json({ error: 'رقم القميص لازم يكون بين 1 و99.' }, { status: 400, headers: corsHeaders });
+    }
+    const { data: player, error: playerError } = await admin.from('players')
+      .select('id,age,birth_date,profile_id,full_name')
+      .eq('id', player_id).single();
+    if (playerError || !player) return Response.json({ error: 'ملف اللاعب غير موجود.' }, { status: 404, headers: corsHeaders });
+
+    const { data: parentLink } = await admin.from('parent_player_links')
+      .select('id').eq('player_id', player_id).eq('parent_profile_id', user.id).eq('status', 'approved').maybeSingle();
+    if (player.profile_id !== user.id && !parentLink) {
+      return Response.json({ error: 'ما عندك صلاحية استخدام صورة هذا اللاعب.' }, { status: 403, headers: corsHeaders });
+    }
+    const calculatedAge = player.birth_date
+      ? Math.floor((Date.now() - new Date(player.birth_date).getTime()) / 31557600000)
+      : Number(player.age || 0);
+    if ((!calculatedAge || calculatedAge < 18) && guardian_consent !== true) {
+      return Response.json({ error: 'موافقة ولي الأمر مطلوبة للاعبين دون 18 سنة.' }, { status: 400, headers: corsHeaders });
+    }
+
+    const cleanPath = String(source_photo_path);
+    if (!cleanPath.startsWith(user.id + '/') || cleanPath.includes('..')) {
+      return Response.json({ error: 'مسار الصورة غير صالح.' }, { status: 400, headers: corsHeaders });
+    }
+    const { data: photoFile, error: photoError } = await admin.storage.from('player-private').download(cleanPath);
+    if (photoError || !photoFile) throw new Error('تعذر قراءة الصورة الخاصة من التخزين.');
+    if (photoFile.size > MAX_SOURCE_BYTES) throw new Error('حجم الصورة يتجاوز 5 ميگابايت.');
+    if (!['image/jpeg', 'image/png', 'image/webp'].includes(photoFile.type)) throw new Error('صيغة الصورة غير مدعومة.');
+
+    const { data: job, error: jobError } = await admin.from('ai_character_jobs').insert({
+      player_id,
+      requested_by: user.id,
+      source_photo_path: cleanPath,
+      consent_confirmed_at: new Date().toISOString(),
+      guardian_consent_confirmed_at: guardian_consent === true ? new Date().toISOString() : null,
+      provider: 'cloudflare-workers-ai',
+      status: 'processing'
+    }).select('id').single();
+    if (jobError || !job) throw jobError || new Error('تعذر إنشاء طلب التوليد.');
+    jobId = job.id;
+
+    const kitDescription = kit === 'away'
+      ? 'Use the official ISHTAR Academy away kit: predominantly white jersey with black and navy details.'
+      : kit === 'gold'
+        ? 'Use a special black and antique-gold ISHTAR Academy training kit.'
+        : 'Use the official ISHTAR Academy home jersey: black and white abstract graffiti brushstroke pattern, black collar and sleeves, small original ISHTAR Academy shield crest on the left chest, a small gold sportswear mark on the right chest, and the player jersey number on the front. Match the reference jersey design; do not invent another club crest or brand logo.';
+    const prompt = `Create a photorealistic full-body football academy player portrait based on the person in input image 0. Preserve the person's recognizable facial identity, face shape, skin tone, hair and age; do not beautify or change identity. The person is standing naturally in a professional football portrait studio, wearing shorts and socks matching the academy uniform. ${kitDescription} Jersey number: ${jersey_number}. Make the person look like the same real individual, not a generic model. Premium sports photography, realistic fabric and lighting, clean neutral dark-navy studio background, head and both feet visible, centered composition. No text, no watermark, no extra badges, no altered face.`;
+
+    const form = new FormData();
+    form.append('prompt', prompt);
+    form.append('input_image_0', photoFile, 'player-reference.' + (photoFile.type === 'image/png' ? 'png' : photoFile.type === 'image/webp' ? 'webp' : 'jpg'));
+    form.append('width', '768');
+    form.append('height', '1024');
+
+    const aiResponse = await fetch(
+      `https://api.cloudflare.com/client/v4/accounts/${accountId}/ai/run/${MODEL}`,
+      { method: 'POST', headers: { Authorization: `Bearer ${apiToken}` }, body: form }
+    );
+    if (!aiResponse.ok) {
+      const detail = await aiResponse.text();
+      throw new Error(`Cloudflare AI failed (${aiResponse.status}): ${detail.slice(0, 500)}`);
+    }
+    const aiPayload = await aiResponse.json();
+    if (!aiPayload?.success || !aiPayload?.result?.image) {
+      throw new Error('خدمة الذكاء الاصطناعي ما رجّعت صورة. جرّب مرة ثانية.');
+    }
+
+    const imageBytes = Uint8Array.from(atob(aiPayload.result.image), c => c.charCodeAt(0));
+    const resultPath = `${user.id}/characters/${job.id}.png`;
+    const { error: uploadError } = await admin.storage.from('player-private').upload(resultPath, imageBytes, {
+      contentType: 'image/png', upsert: false
+    });
+    if (uploadError) throw uploadError;
+
+    const { error: updateError } = await admin.from('ai_character_jobs').update({
+      result_path: resultPath, status: 'generated', approved_at: null
+    }).eq('id', job.id);
+    if (updateError) throw updateError;
+
+    const { data: signed, error: signedError } = await admin.storage.from('player-private').createSignedUrl(resultPath, 60 * 60);
+    if (signedError || !signed?.signedUrl) throw signedError || new Error('تعذر تجهيز رابط المعاينة.');
+    return Response.json({ job_id: job.id, status: 'generated', image_url: signed.signedUrl }, { headers: corsHeaders });
+  } catch (error) {
+    if (jobId) {
+      try {
+        const url = Deno.env.get('SUPABASE_URL')!, key = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!;
+        const admin = createClient(url, key);
+        await admin.from('ai_character_jobs').update({ status: 'failed' }).eq('id', jobId);
+      } catch { /* keep the original error */ }
+    }
+    return Response.json({ error: error instanceof Error ? error.message : String(error) }, { status: 400, headers: corsHeaders });
+  }
 });
