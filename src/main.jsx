@@ -122,6 +122,11 @@ function App(){
   const [avatarKit,setAvatarKit] = useState("home");
   const [avatarSaved,setAvatarSaved] = useState(false);
   const [avatarError,setAvatarError] = useState("");
+  const [avatarConsent,setAvatarConsent] = useState(false);
+  const [guardianConsent,setGuardianConsent] = useState(false);
+  const [avatarBusy,setAvatarBusy] = useState(false);
+  const [generatedAvatar,setGeneratedAvatar] = useState("");
+
 
   const isAdmin = role === "admin" || role === "staff";
   const normalizeIraqiPhone = value => {
@@ -323,6 +328,31 @@ function App(){
       setAvatarSaved(true); setAvatarError(""); notify("انحفظت معاينة شخصيتك على هذا الجهاز.");
     } catch {setAvatarError("مساحة التخزين بالجهاز ممتلئة؛ اختار صورة أصغر.");}
   };
+  const generateAvatar = async () => {
+    if(!session?.id || !isBackendConfigured){setAvatarError("سجّل دخولك أولاً حتى ننشئ شخصيتك بحسابك.");return;}
+    if(!avatarPhoto){setAvatarError("ارفع صورتك أولاً.");return;}
+    if(!avatarConsent){setAvatarError("لازم توافق على استخدام صورتك لإنشاء الشخصية.");return;}
+    setAvatarBusy(true);setAvatarError("");
+    try {
+      const {data:player,error:playerError}=await supabase.from("players").select("id,age,birth_date").eq("profile_id",session.id).maybeSingle();
+      if(playerError) throw playerError;
+      if(!player) throw new Error("ما لگينا ملف لاعب مرتبط بحسابك.");
+      const age=player.birth_date?Math.floor((Date.now()-new Date(player.birth_date).getTime())/31557600000):Number(player.age||0);
+      if((!age||age<18)&&!guardianConsent) throw new Error("لأن اللاعب دون 18 سنة أو عمره غير محدد، لازم موافقة ولي الأمر.");
+      const blob=await (await fetch(avatarPhoto)).blob();
+      const ext=blob.type==="image/png"?"png":blob.type==="image/webp"?"webp":"jpg";
+      const path=session.id+"/avatar-source-"+crypto.randomUUID()+"."+ext;
+      const {error:uploadError}=await supabase.storage.from("player-private").upload(path,blob,{contentType:blob.type,upsert:false});
+      if(uploadError) throw uploadError;
+      const {data,error}=await supabase.functions.invoke("ai-character",{body:{player_id:player.id,source_photo_path:path,consent:true,guardian_consent:guardianConsent,jersey_number:Number(avatarNumber)||10,kit:avatarKit}});
+      if(error) throw error;
+      if(data?.error) throw new Error(data.error);
+      if(!data?.image_url) throw new Error("ما وصلتنا صورة الشخصية من خدمة التوليد.");
+      setGeneratedAvatar(data.image_url);setAvatarSaved(true);notify("تم إنشاء شخصيتك الرياضية بالذكاء الاصطناعي!");
+    } catch(err) {setAvatarError(err?.message||"تعذر إنشاء الشخصية. جرّب مرة ثانية.");}
+    finally {setAvatarBusy(false);}
+  };
+
   const page = featureContent[active] || ["نظرة عامة","منصة أكاديمية عشتار لكرة القدم"];
   const filtered = useMemo(()=>roleAllowed.map(g=>({...g,items:g.items.filter(i=>i[1].includes(query)||i[0].includes(query))})).filter(g=>g.items.length),[query,roleAllowed]);
   const choose = id => {setActive(id);setMobileOpen(false);setShowAdd(false);setEditingId(null);setDraft("");setDraftNote("");};
@@ -493,8 +523,8 @@ function App(){
           {active==="ai" && <div className="player-feature-grid ai-feature-grid">
             <div className="character-stage ai-builder">
               <div className="avatar-preview-card">
-                {avatarPhoto ? <img src={avatarPhoto} alt="معاينة صورة اللاعب"/> : <div className="avatar-empty"><UserRound size={58}/><span>صورتك هنا</span></div>}
-                <div className={`avatar-kit-overlay ${avatarKit}`}><b>{avatarNumber||"10"}</b><span>ISHTAR</span></div>
+                {generatedAvatar ? <img src={generatedAvatar} alt="شخصيتك الرياضية المنشأة"/> : avatarPhoto ? <img src={avatarPhoto} alt="معاينة صورة اللاعب"/> : <div className="avatar-empty"><UserRound size={58}/><span>صورتك هنا</span></div>}
+                {!generatedAvatar&&<div className={`avatar-kit-overlay ${avatarKit}`}><b>{avatarNumber||"10"}</b><span>ISHTAR</span></div>}
                 <span className="avatar-crest"><img src={logo} alt="شعار أكاديمية عشتار"/></span>
               </div>
               <span className="character-label">مختبر شخصيتك الرياضية</span>
@@ -506,8 +536,11 @@ function App(){
                 <label>رقم القميص<input type="number" min="1" max="99" value={avatarNumber} onChange={e=>{setAvatarNumber(e.target.value);setAvatarSaved(false)}}/></label>
                 <label>الزي الرياضي<select value={avatarKit} onChange={e=>{setAvatarKit(e.target.value);setAvatarSaved(false)}}><option value="home">الزي الأساسي – كحلي</option><option value="away">الزي الاحتياطي – أبيض</option><option value="gold">زي التميّز – ذهبي</option></select></label>
               </div>
-              <button className="primary-btn avatar-save-btn" onClick={saveAvatarDraft} disabled={!avatarPhoto}><Sparkles size={17}/> حفظ إعدادات شخصيتي</button>
-              {avatarSaved&&<small className="avatar-saved"><CheckCircle2 size={14}/> محفوظة على هذا الجهاز</small>}
+              <label className="avatar-consent"><input type="checkbox" checked={avatarConsent} onChange={e=>setAvatarConsent(e.target.checked)}/> أوافق على إرسال صورتي لخدمة الذكاء الاصطناعي لإنشاء شخصيتي.</label>
+              <label className="avatar-consent"><input type="checkbox" checked={guardianConsent} onChange={e=>setGuardianConsent(e.target.checked)}/> أؤكد موافقة ولي الأمر إذا كان اللاعب دون 18 سنة أو عمره غير محدد.</label>
+              <button className="primary-btn avatar-save-btn" onClick={generateAvatar} disabled={!avatarPhoto||avatarBusy||!avatarConsent}>{avatarBusy?<><Activity size={17}/> جاري إنشاء شخصيتك...</>:<><Sparkles size={17}/> إنشاء شخصيتي بالذكاء الاصطناعي</>}</button>
+              <button className="outline-btn avatar-save-btn" onClick={saveAvatarDraft} disabled={!avatarPhoto}><CheckCircle2 size={16}/> حفظ إعدادات الزي</button>
+              {avatarSaved&&<small className="avatar-saved"><CheckCircle2 size={14}/> محفوظة</small>}
             </div>
             <div className="feature-details"><h3>من صورتك إلى نجم عشتار</h3>
               <div className="feature-step"><b>01</b><div><strong>ارفع صورتك</strong><span>صورة واضحة للوجه، بحد أقصى 5 ميگابايت.</span></div></div>
