@@ -416,10 +416,30 @@ function App(){
     if(!avatarConsent){setAvatarError("لازم توافق على استخدام صورتك لإنشاء الشخصية.");return;}
     setAvatarBusy(true);setAvatarError("");
     try {
-      const blob=await (await fetch(avatarPhoto)).blob();
-      const ext=blob.type==="image/png"?"png":blob.type==="image/webp"?"webp":"jpg";
-      const path=session.id+"/avatar-source-"+crypto.randomUUID()+"."+ext;
-      const {error:uploadError}=await supabase.storage.from("player-private").upload(path,blob,{contentType:blob.type,upsert:false});
+      // FLUX.2 Klein reference images must be no larger than 512×512.
+      // Normalize the player's photo before upload while preserving its aspect ratio.
+      const sourceImage = new Image();
+      await new Promise((resolve,reject)=>{
+        sourceImage.onload=resolve;
+        sourceImage.onerror=()=>reject(new Error("تعذر فتح الصورة المختارة. جرّب صورة ثانية."));
+        sourceImage.src=avatarPhoto;
+      });
+      const sourceWidth=sourceImage.naturalWidth;
+      const sourceHeight=sourceImage.naturalHeight;
+      if(!sourceWidth||!sourceHeight) throw new Error("الصورة المختارة غير صالحة.");
+      const scale=Math.min(1,511/Math.max(sourceWidth,sourceHeight));
+      const canvas=document.createElement("canvas");
+      canvas.width=Math.max(1,Math.round(sourceWidth*scale));
+      canvas.height=Math.max(1,Math.round(sourceHeight*scale));
+      const context=canvas.getContext("2d");
+      if(!context) throw new Error("تعذر تجهيز الصورة على هذا الجهاز.");
+      context.fillStyle="#ffffff";
+      context.fillRect(0,0,canvas.width,canvas.height);
+      context.drawImage(sourceImage,0,0,canvas.width,canvas.height);
+      const blob=await new Promise(resolve=>canvas.toBlob(resolve,"image/jpeg",0.9));
+      if(!blob) throw new Error("تعذر ضغط الصورة وإعدادها للتوليد.");
+      const path=session.id+"/avatar-source-"+crypto.randomUUID()+".jpg";
+      const {error:uploadError}=await supabase.storage.from("player-private").upload(path,blob,{contentType:"image/jpeg",upsert:false});
       if(uploadError) throw uploadError;
       const {data,error}=await supabase.functions.invoke("ai-character",{body:{source_photo_path:path,consent:true,guardian_consent:guardianConsent,jersey_number:Number(avatarNumber)||10,kit:avatarKit}});
       if(error) {
