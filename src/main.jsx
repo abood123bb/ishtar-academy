@@ -636,7 +636,7 @@ function App(){
                 {!generatedAvatar&&<div className={`avatar-kit-overlay ${avatarKit}`}><b>{avatarNumber||"10"}</b><span>ISHTAR</span></div>}
                 <span className="avatar-crest"><img src={logo} alt="شعار أكاديمية عشتار"/></span>
               </div>
-              <span className="character-label">مختبر شخصيتك الرياضية</span>
+              <span className="character-label">المولد السابق — صورة 2D فقط</span>
               <h3>{avatarPhoto?"صورتك جاهزة للمعاينة":"خلّي صورتك تصير شخصية ألعاب عشتار"}</h3>
               <p>ارفع صورتك، اختار الزي ورقم القميص، وننشئ لك شخصية رقمية بأسلوب ألعاب كرة القدم، خاصة بحسابك.</p>
               <label className="avatar-upload-btn"><UserRound size={17}/>{avatarPhoto?"تغيير الصورة":"اختيار صورة من الجهاز"}<input type="file" accept="image/*" onChange={uploadAvatarPhoto}/></label>
@@ -647,7 +647,7 @@ function App(){
               </div>
               <label className="avatar-consent"><input type="checkbox" checked={avatarConsent} onChange={e=>setAvatarConsent(e.target.checked)}/> أوافق على إرسال صورتي لخدمة الذكاء الاصطناعي لإنشاء شخصيتي.</label>
               <label className="avatar-consent"><input type="checkbox" checked={guardianConsent} onChange={e=>setGuardianConsent(e.target.checked)}/> أؤكد موافقة ولي الأمر إذا كان اللاعب دون 18 سنة أو عمره غير محدد.</label>
-              <button className="primary-btn avatar-save-btn" onClick={generateAvatar} disabled={!avatarPhoto||avatarBusy||!avatarConsent}>{avatarBusy?<><Activity size={17}/> جاري إنشاء شخصيتك...</>:<><Sparkles size={17}/> إنشاء شخصيتي بالذكاء الاصطناعي</>}</button>
+              <button className="primary-btn avatar-save-btn" disabled title="تم إيقاف مولد الصور القديم لأنه لا ينتج مجسماً ثلاثي الأبعاد مطابقاً للاعب."><Sparkles size={17}/> توليد الشخصية 3D قيد التطوير — مولد الصور القديم متوقف</button>
               {generatedAvatar && <div className="avatar-export-actions">
                 <button className="outline-btn avatar-export-btn" onClick={downloadGeneratedAvatar}><Download size={16}/> حفظ الصورة</button>
                 <button className="primary-btn avatar-export-btn" onClick={shareGeneratedAvatar}><Share2 size={16}/> مشاركة الشخصية</button>
@@ -660,7 +660,7 @@ function App(){
               <div className="feature-step"><b>02</b><div><strong>خصص زيّك</strong><span>اختار الزي ورقم القميص مع شعار الأكاديمية الأصلي.</span></div></div>
               <div className="feature-step"><b>03</b><div><strong>راجع ووافق</strong><span>ما تننشر أي شخصية قبل موافقتك الصريحة.</span></div></div>
               <div className="privacy-note"><ShieldCheck size={18}/> صورتك الأصلية تبقى في مساحة خاصة بحسابك، وما تُرسل لخدمة التوليد إلا بعد موافقتك الصريحة.</div>
-              <div className="avatar-ai-note"><Sparkles size={18}/><div><b>شخصية كرة القدم ثلاثية الأبعاد</b><span>نحوّل صورتك إلى لاعب كارتوني ثلاثي الأبعاد بأسلوب شخصيات ألعاب كرة القدم، مع الحفاظ على ملامح وجهك وتسريحة شعرك قدر الإمكان، وإضافة زي عشتار ورقمك الرياضي. تبقى محفوظة بحسابك.</span></div></div>
+              <div className="avatar-ai-note"><Sparkles size={18}/><div><b>الهدف: مجسم لاعب ثابت ثلاثي الأبعاد</b><span>المولد السابق ينتج صورة مسطحة فقط، لذلك أوقفناه. نعمل على بناء مجسم GLB حقيقي مع كاميرا تدور حول اللاعب دون أن يتحرك.</span></div></div>
             </div>
           </div>}
           {active==="profile" && <div className="player-profile-view"><div className="profile-cover"><div className="profile-avatar-large"><UserRound size={54}/></div><div><span>ملف اللاعب</span><h2>{session?.name||"محمد أحمد علي"}</h2><p>رقم اللاعب #10 · فئة الناشئين · مهاجم</p></div><span className="verified-chip"><CheckCircle2 size={14}/> لاعب مسجل</span></div><div className="profile-metrics"><div><b>12</b><span>هدف</span></div><div><b>8</b><span>مباراة</span></div><div><b>92%</b><span>حضور</span></div><div><b>480 XP</b><span>نقاط التطور</span></div></div><div className="profile-lower"><section className="profile-info-card"><h3>معلوماتي الرياضية</h3><p><span>الفريق</span><b>فريق الناشئين</b></p><p><span>المركز</span><b>مهاجم</b></p><p><span>المدرب</span><b>الكابتن المسؤول</b></p><p><span>رقم القميص</span><b>#10</b></p></section><section className="profile-info-card"><h3>مستوى اللاعب</h3><div className="level-line"><b>المستوى 12</b><strong>80%</strong></div><div className="level-track"><i/></div><small>480 من 600 نقطة للوصول للمستوى التالي</small><button className="text-btn" onClick={()=>choose("performance")}>عرض تطوري الرياضي <ChevronLeft size={15}/></button></section></div></div>}
