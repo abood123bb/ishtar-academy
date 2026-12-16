@@ -264,14 +264,14 @@ function App(){
     setAdminLoading(true); setAdminError("");
     try {
       const { data: players, error } = await supabase.from("players")
-        .select("id,profile_id,full_name,age,position,player_phone,emergency_contact_name,emergency_contact_phone,status,created_at,player_code,team_name")
+        .select("id,profile_id,full_name,birth_date,position,emergency_contact_name,emergency_contact_phone,status,created_at,player_code,team_name")
         .order("created_at", { ascending:false }).limit(500);
       if (error) throw error;
       const profileIds = [...new Set((players||[]).map(p=>p.profile_id).filter(Boolean))];
       let profiles = [];
       if (profileIds.length) {
         const { data, error: profileError } = await supabase.from("profiles")
-          .select("id,username,display_name,status,role,created_at").in("id",profileIds);
+          .select("id,phone,display_name,status,role,created_at").in("id",profileIds);
         if (profileError) throw profileError;
         profiles = data || [];
       }
@@ -660,11 +660,11 @@ function App(){
             <input value={adminSearch} onChange={e=>setAdminSearch(e.target.value)} placeholder="ابحث باسم اللاعب أو اسم المستخدم أو رقم الهاتف" style={{width:"100%",padding:14,border:"1px solid #dce3ec",borderRadius:12,marginBottom:14}}/>
             {adminError&&<div className="login-error" role="alert">{adminError}</div>}
             {adminLoading?<div className="admin-empty">جاري تحميل بيانات اللاعبين من قاعدة البيانات...</div>:
-              adminPlayers.filter(p=>[p.full_name,p.profile?.username,p.player_phone,p.emergency_contact_phone].some(v=>String(v||"").toLowerCase().includes(adminSearch.trim().toLowerCase()))).length
+              adminPlayers.filter(p=>[p.full_name,p.profile?.phone,p.emergency_contact_phone].some(v=>String(v||"").toLowerCase().includes(adminSearch.trim().toLowerCase()))).length
               ? adminPlayers.filter(p=>[p.full_name,p.profile?.username,p.player_phone,p.emergency_contact_phone].some(v=>String(v||"").toLowerCase().includes(adminSearch.trim().toLowerCase()))).map(player=><article className="record-row player-registration-row" key={player.id}>
                 <div className="record-mark"><UserPlus size={18}/></div>
                 <div className="record-main"><b>{player.full_name}</b>
-                  <span>@{player.profile?.username||"بدون اسم مستخدم"} · العمر: {player.age||"—"} · المركز: {player.position||"—"}</span>
+                  <span>@{player.profile?.phone||"بدون رقم هاتف"} · العمر: {player.birth_date ? Math.max(0,Math.floor((Date.now()-new Date(player.birth_date).getTime())/31557600000)) : "—"} · المركز: {player.position||"—"}</span>
                   <span>ولي الأمر: {player.emergency_contact_name||"—"} · هاتف التواصل: {player.emergency_contact_phone||"—"}</span>
                   <small>حالة اللاعب: {player.status} · حالة الحساب: {player.profile?.status||"—"} · {new Date(player.created_at).toLocaleDateString("ar-IQ")}</small>
                 </div>
