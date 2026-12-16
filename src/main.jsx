@@ -9,7 +9,6 @@ import {
   ShieldCheck, Sparkles, Activity, Wallet, Package, CalendarCheck, Target,
   FileText, UserPlus, Star, TrendingUp, Eye, MoreHorizontal, Share2
 } from "lucide-react";
-import Player3DViewer from "./components/Player3DViewer";
 import "./styles.css";
 
 const logo = "/ishtar-academy-logo.webp";
@@ -615,10 +614,9 @@ function App(){
                 {!generatedAvatar&&<div className={`avatar-kit-overlay ${avatarKit}`}><b>{avatarNumber||"10"}</b><span>ISHTAR</span></div>}
                 <span className="avatar-crest"><img src={logo} alt="شعار أكاديمية عشتار"/></span>
               </div>
-              {generatedAvatar && <div className="player-3d-wrap"><Player3DViewer jerseyNumber={avatarNumber} kit={avatarKit}/><small>نموذج 3D تجريبي قابل للدوران — ربط ملامح كل لاعب بالمجسم المخصص مرحلة لاحقة.</small></div>}
               <span className="character-label">مختبر شخصيتك الرياضية</span>
-              <h3>{avatarPhoto?"صورتك جاهزة للمعاينة":"خلّي صورتك تصير شخصية عشتار"}</h3>
-              <p>ارفع صورة واضحة للوجه، اختار الزي ورقم القميص، وشوف المعاينة قبل اعتمادها.</p>
+              <h3>{avatarPhoto?"صورتك جاهزة للمعاينة":"خلّي صورتك تصير شخصية ألعاب عشتار"}</h3>
+              <p>ارفع صورتك، اختار الزي ورقم القميص، وننشئ لك شخصية رقمية بأسلوب ألعاب كرة القدم، خاصة بحسابك.</p>
               <label className="avatar-upload-btn"><UserRound size={17}/>{avatarPhoto?"تغيير الصورة":"اختيار صورة من الجهاز"}<input type="file" accept="image/*" onChange={uploadAvatarPhoto}/></label>
               {avatarError&&<div className="avatar-error">{avatarError}</div>}
               <div className="avatar-customize">
@@ -640,7 +638,7 @@ function App(){
               <div className="feature-step"><b>02</b><div><strong>خصص زيّك</strong><span>اختار الزي ورقم القميص مع شعار الأكاديمية الأصلي.</span></div></div>
               <div className="feature-step"><b>03</b><div><strong>راجع ووافق</strong><span>ما تننشر أي شخصية قبل موافقتك الصريحة.</span></div></div>
               <div className="privacy-note"><ShieldCheck size={18}/> صورتك الأصلية تبقى في مساحة خاصة بحسابك، وما تُرسل لخدمة التوليد إلا بعد موافقتك الصريحة.</div>
-              <div className="avatar-ai-note"><Sparkles size={18}/><div><b>التوليد الواقعي بالذكاء الاصطناعي</b><span>نولّد شخصية واقعية من صورتك عبر خدمة آمنة، مع زي عشتار ورقمك الرياضي.</span></div></div>
+              <div className="avatar-ai-note"><Sparkles size={18}/><div><b>التوليد الواقعي بالذكاء الاصطناعي</b><span>ننشئ صورة شخصية بأسلوب ألعاب كرة القدم مستوحاة من مظهرك العام، مع زي عشتار ورقمك الرياضي. تبقى محفوظة بحسابك.</span></div></div>
             </div>
           </div>}
           {active==="profile" && <div className="player-profile-view"><div className="profile-cover"><div className="profile-avatar-large"><UserRound size={54}/></div><div><span>ملف اللاعب</span><h2>{session?.name||"محمد أحمد علي"}</h2><p>رقم اللاعب #10 · فئة الناشئين · مهاجم</p></div><span className="verified-chip"><CheckCircle2 size={14}/> لاعب مسجل</span></div><div className="profile-metrics"><div><b>12</b><span>هدف</span></div><div><b>8</b><span>مباراة</span></div><div><b>92%</b><span>حضور</span></div><div><b>480 XP</b><span>نقاط التطور</span></div></div><div className="profile-lower"><section className="profile-info-card"><h3>معلوماتي الرياضية</h3><p><span>الفريق</span><b>فريق الناشئين</b></p><p><span>المركز</span><b>مهاجم</b></p><p><span>المدرب</span><b>الكابتن المسؤول</b></p><p><span>رقم القميص</span><b>#10</b></p></section><section className="profile-info-card"><h3>مستوى اللاعب</h3><div className="level-line"><b>المستوى 12</b><strong>80%</strong></div><div className="level-track"><i/></div><small>480 من 600 نقطة للوصول للمستوى التالي</small><button className="text-btn" onClick={()=>choose("performance")}>عرض تطوري الرياضي <ChevronLeft size={15}/></button></section></div></div>}
