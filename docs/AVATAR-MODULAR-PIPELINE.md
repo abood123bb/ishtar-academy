@@ -90,3 +90,26 @@ Implication: a single frontal selfie cannot provide a FIFA-quality, accurate 360
 - Output is a true rigged GLB, not a PNG or a flat 2.5D card.
 - Must rotate smoothly on a phone and play at least idle + run + kick without mesh collapse.
 - Must be license-cleared for commercial academy use and safe for minors' images.
+
+## User decision — static player, camera-only interaction (2026-12-16)
+
+This section supersedes the animation and rigging requirements above. The user clarified that the player must remain completely still in one neutral display pose. The user moves the camera around the player; the player does not move.
+
+### Final interaction requirements
+- A true 3D GLB/glTF player model, not a PNG or 2.5D card.
+- Player mesh remains fixed in a neutral standing display pose. No walking, running, idle loop, kicking, celebration, facial animation, or animation controls.
+- Camera-only controls: drag/orbit 360 degrees around the stationary model, zoom in/out, and optionally reset camera to front view.
+- The viewer must show front, both sides, rear and close-up facial detail.
+- Use Three.js GLTFLoader + OrbitControls (or an equivalent viewer). Do not add AnimationMixer, animation clips, a motion rig, or animation UI.
+- A skeleton is not required for the initial static viewer. Use a stable neutral-pose mesh; only add a minimal skinning rig later if a clothing/body customization workflow genuinely requires it.
+- Keep head/face, hair, body and ISHTAR kit as separable authoring assets during construction so each can be corrected independently; assemble them into one static GLB for display.
+- Acceptance test: model stays motionless while camera orbit and zoom work smoothly on Android/mobile; compare face and hair against the source from all available views.
+
+### Revised build order
+1. Reconstruct and approve the face/head identity first.
+2. Build and fit separate hair geometry.
+3. Create the neutral standing body mesh.
+4. Fit the academy jersey, shorts, socks and boots as separate assets/materials.
+5. Assemble and export one static GLB with correct materials and textures.
+6. Add a mobile Three.js viewer with orbit, zoom and front-reset only.
+7. Validate on a phone and inspect front/side/back. No animation/rigging work is in scope unless the user asks later.
