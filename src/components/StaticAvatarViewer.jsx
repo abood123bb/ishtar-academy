@@ -217,8 +217,8 @@ export default function StaticAvatarViewer() {
         <div className="static-avatar-controls">
           <button type="button" onClick={resetCamera} disabled={!ready}>إرجاع الواجهة</button>
           <label className="static-avatar-load">
-            تحميل مجسم GLB
-            <input type="file" accept=".glb,.gltf,model/gltf-binary,model/gltf+json" onChange={(event) => loadModel(event.target.files?.[0])} />
+            تحميل ملف GLB
+            <input type="file" accept=".glb,model/gltf-binary" onChange={(event) => loadModel(event.target.files?.[0])} />
           </label>
           {ready && <button type="button" onClick={clearModel}>إزالة المجسم</button>}
         </div>
