@@ -74,3 +74,13 @@ The latest UI pass adopts the approved white-first visual direction: white and s
 
 ## Important status
 This delivery is a UI/prototype iteration, not a production-ready academy platform. Supabase migrations and edge-function scaffolding are included but have not been applied to a live project or security-tested. WhatsApp OTP, AI character generation, QR attendance, payments, push notifications, and real store checkout require provider configuration and end-to-end testing. Do not use demo credentials for real accounts.
+
+
+## Static ISHTAR player viewer prototype
+
+A draft implementation is available on branch `avatar/static-3d-viewer-prototype` and PR #5. It adds a Three.js GLB viewer in the player's character area:
+- Load a local `.glb` model from the phone/computer.
+- Drag or touch-drag to orbit the camera; pinch/wheel to zoom; reset to front view.
+- The viewer deliberately does not play GLTF animation clips. The player mesh remains still.
+- This viewer is not a photo-to-3D reconstruction engine. No player-specific GLB is included yet, and the previous 2D FLUX image-generation button is disabled in the branch because it did not meet the 3D/likeness requirement.
+- Build and Android/mobile interaction testing are still required before merge. Do not describe the avatar generation pipeline as complete.
