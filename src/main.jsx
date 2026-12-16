@@ -55,7 +55,7 @@ const featureContent = {
   achievements:["الإنجازات","الشارات والإنجازات التي حصل عليها اللاعب."],
   challenges:["تحديات المهارات","التحديات المنشورة وإرسال المشاركات لمراجعة المدرب."],
   videos:["مكتبة التدريب","محتوى تدريبي مصنف حسب المهارة والمستوى."],
-  ai:["شخصيتي الذكية","إنشاء شخصية رياضية واقعية للاعب باستخدام صورته وبموافقته."],
+  ai:["شخصيتي الذكية","تحويل صورة اللاعب إلى شخصية كرة قدم كارتونية ثلاثية الأبعاد مع الحفاظ على ملامحه وشعره."],
   trial:["حجز تجربة","اختيار الفئة والموعد المتاح وإرسال طلب تجربة الانضمام."],
   subscriptions:["الاشتراكات والمدفوعات","عرض حالة الاشتراك والرسوم وسجل الدفعات."],
   store:["متجر الأكاديمية","الأطقم والملابس والمستلزمات والطلبات."],
@@ -658,7 +658,7 @@ function App(){
               <div className="feature-step"><b>02</b><div><strong>خصص زيّك</strong><span>اختار الزي ورقم القميص مع شعار الأكاديمية الأصلي.</span></div></div>
               <div className="feature-step"><b>03</b><div><strong>راجع ووافق</strong><span>ما تننشر أي شخصية قبل موافقتك الصريحة.</span></div></div>
               <div className="privacy-note"><ShieldCheck size={18}/> صورتك الأصلية تبقى في مساحة خاصة بحسابك، وما تُرسل لخدمة التوليد إلا بعد موافقتك الصريحة.</div>
-              <div className="avatar-ai-note"><Sparkles size={18}/><div><b>التوليد الواقعي بالذكاء الاصطناعي</b><span>ننشئ صورة شخصية بأسلوب ألعاب كرة القدم مستوحاة من مظهرك العام، مع زي عشتار ورقمك الرياضي. تبقى محفوظة بحسابك.</span></div></div>
+              <div className="avatar-ai-note"><Sparkles size={18}/><div><b>شخصية كرة القدم ثلاثية الأبعاد</b><span>نحوّل صورتك إلى لاعب كارتوني ثلاثي الأبعاد بأسلوب شخصيات ألعاب كرة القدم، مع الحفاظ على ملامح وجهك وتسريحة شعرك قدر الإمكان، وإضافة زي عشتار ورقمك الرياضي. تبقى محفوظة بحسابك.</span></div></div>
             </div>
           </div>}
           {active==="profile" && <div className="player-profile-view"><div className="profile-cover"><div className="profile-avatar-large"><UserRound size={54}/></div><div><span>ملف اللاعب</span><h2>{session?.name||"محمد أحمد علي"}</h2><p>رقم اللاعب #10 · فئة الناشئين · مهاجم</p></div><span className="verified-chip"><CheckCircle2 size={14}/> لاعب مسجل</span></div><div className="profile-metrics"><div><b>12</b><span>هدف</span></div><div><b>8</b><span>مباراة</span></div><div><b>92%</b><span>حضور</span></div><div><b>480 XP</b><span>نقاط التطور</span></div></div><div className="profile-lower"><section className="profile-info-card"><h3>معلوماتي الرياضية</h3><p><span>الفريق</span><b>فريق الناشئين</b></p><p><span>المركز</span><b>مهاجم</b></p><p><span>المدرب</span><b>الكابتن المسؤول</b></p><p><span>رقم القميص</span><b>#10</b></p></section><section className="profile-info-card"><h3>مستوى اللاعب</h3><div className="level-line"><b>المستوى 12</b><strong>80%</strong></div><div className="level-track"><i/></div><small>480 من 600 نقطة للوصول للمستوى التالي</small><button className="text-btn" onClick={()=>choose("performance")}>عرض تطوري الرياضي <ChevronLeft size={15}/></button></section></div></div>}
