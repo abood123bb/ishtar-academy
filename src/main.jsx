@@ -9,6 +9,7 @@ import {
   ShieldCheck, Sparkles, Activity, Wallet, Package, CalendarCheck, Target,
   FileText, UserPlus, Star, TrendingUp, Eye, MoreHorizontal, Share2
 } from "lucide-react";
+import Player3DViewer from "./components/Player3DViewer";
 import "./styles.css";
 
 const logo = "/ishtar-academy-logo.webp";
@@ -614,6 +615,7 @@ function App(){
                 {!generatedAvatar&&<div className={`avatar-kit-overlay ${avatarKit}`}><b>{avatarNumber||"10"}</b><span>ISHTAR</span></div>}
                 <span className="avatar-crest"><img src={logo} alt="شعار أكاديمية عشتار"/></span>
               </div>
+              {generatedAvatar && <div className="player-3d-wrap"><Player3DViewer jerseyNumber={avatarNumber} kit={avatarKit}/><small>نموذج 3D تجريبي قابل للدوران — ربط ملامح كل لاعب بالمجسم المخصص مرحلة لاحقة.</small></div>}
               <span className="character-label">مختبر شخصيتك الرياضية</span>
               <h3>{avatarPhoto?"صورتك جاهزة للمعاينة":"خلّي صورتك تصير شخصية عشتار"}</h3>
               <p>ارفع صورة واضحة للوجه، اختار الزي ورقم القميص، وشوف المعاينة قبل اعتمادها.</p>
