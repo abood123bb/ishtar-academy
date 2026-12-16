@@ -7,7 +7,7 @@ import {
   ClipboardList, Settings, Search, Menu, X, ChevronLeft, ChevronDown, Plus,
   ArrowUpLeft, Clock3, MapPin, CheckCircle2, CircleAlert, Languages, LogOut, Pencil, Download,
   ShieldCheck, Sparkles, Activity, Wallet, Package, CalendarCheck, Target,
-  FileText, UserPlus, Star, TrendingUp, Eye, MoreHorizontal
+  FileText, UserPlus, Star, TrendingUp, Eye, MoreHorizontal, Share2
 } from "lucide-react";
 import "./styles.css";
 
@@ -335,6 +335,52 @@ function App(){
       setAvatarSaved(true); setAvatarError(""); notify("انحفظت معاينة شخصيتك على هذا الجهاز.");
     } catch {setAvatarError("مساحة التخزين بالجهاز ممتلئة؛ اختار صورة أصغر.");}
   };
+  const downloadGeneratedAvatar = async () => {
+    if (!generatedAvatar) return;
+    try {
+      const response = await fetch(generatedAvatar);
+      if (!response.ok) throw new Error("تعذر تنزيل صورة الشخصية.");
+      const blob = await response.blob();
+      const objectUrl = URL.createObjectURL(blob);
+      const link = document.createElement("a");
+      link.href = objectUrl;
+      link.download = "ishtar-my-player.png";
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      URL.revokeObjectURL(objectUrl);
+      notify("بدأ تنزيل صورة شخصيتك على جهازك.");
+    } catch (err) {
+      const link = document.createElement("a");
+      link.href = generatedAvatar;
+      link.target = "_blank";
+      link.rel = "noopener noreferrer";
+      link.download = "ishtar-my-player";
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      notify("فتحنا صورة الشخصية؛ استخدم حفظ الصورة من المتصفح.");
+    }
+  };
+  const shareGeneratedAvatar = async () => {
+    if (!generatedAvatar) return;
+    try {
+      const response = await fetch(generatedAvatar);
+      if (!response.ok) throw new Error("تعذر تجهيز الصورة للمشاركة.");
+      const blob = await response.blob();
+      const file = new File([blob], "ishtar-my-player.png", { type: blob.type || "image/png" });
+      if (navigator.share && (!navigator.canShare || navigator.canShare({ files: [file] }))) {
+        await navigator.share({ title: "شخصيتي الرياضية", text: "شخصيتي في أكاديمية عشتار", files: [file] });
+      } else if (navigator.share) {
+        await navigator.share({ title: "شخصيتي الرياضية", text: "شخصيتي في أكاديمية عشتار", url: generatedAvatar });
+      } else {
+        await navigator.clipboard.writeText(generatedAvatar);
+        notify("نسخنا رابط الشخصية؛ تگدر تلزگه بالمنصة اللي تريدها.");
+      }
+    } catch (err) {
+      if (err?.name !== "AbortError") setAvatarError(err?.message || "تعذرت مشاركة الشخصية من هذا المتصفح.");
+    }
+  };
   const generateAvatar = async () => {
     if(!session?.id || !isBackendConfigured){setAvatarError("سجّل دخولك أولاً حتى ننشئ شخصيتك بحسابك.");return;}
     if(!avatarPhoto){setAvatarError("ارفع صورتك أولاً.");return;}
@@ -551,6 +597,10 @@ function App(){
               <label className="avatar-consent"><input type="checkbox" checked={avatarConsent} onChange={e=>setAvatarConsent(e.target.checked)}/> أوافق على إرسال صورتي لخدمة الذكاء الاصطناعي لإنشاء شخصيتي.</label>
               <label className="avatar-consent"><input type="checkbox" checked={guardianConsent} onChange={e=>setGuardianConsent(e.target.checked)}/> أؤكد موافقة ولي الأمر إذا كان اللاعب دون 18 سنة أو عمره غير محدد.</label>
               <button className="primary-btn avatar-save-btn" onClick={generateAvatar} disabled={!avatarPhoto||avatarBusy||!avatarConsent}>{avatarBusy?<><Activity size={17}/> جاري إنشاء شخصيتك...</>:<><Sparkles size={17}/> إنشاء شخصيتي بالذكاء الاصطناعي</>}</button>
+              {generatedAvatar && <div className="avatar-export-actions">
+                <button className="outline-btn avatar-export-btn" onClick={downloadGeneratedAvatar}><Download size={16}/> حفظ الصورة</button>
+                <button className="primary-btn avatar-export-btn" onClick={shareGeneratedAvatar}><Share2 size={16}/> مشاركة الشخصية</button>
+              </div>}
               <button className="outline-btn avatar-save-btn" onClick={saveAvatarDraft} disabled={!avatarPhoto}><CheckCircle2 size={16}/> حفظ إعدادات الزي</button>
               {avatarSaved&&<small className="avatar-saved"><CheckCircle2 size={14}/> محفوظة</small>}
             </div>
