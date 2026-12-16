@@ -317,6 +317,35 @@ function App(){
       if(saved){setAvatarPhoto(saved.photo||"");setAvatarNumber(saved.number||"10");setAvatarKit(saved.kit||"home");setAvatarSaved(true);}
     } catch {}
   },[session?.id]);
+  useEffect(() => {
+    let cancelled = false;
+    const restoreGeneratedAvatar = async () => {
+      if (!session?.id || !isBackendConfigured) return;
+      try {
+        const { data: jobs, error } = await supabase
+          .from("ai_character_jobs")
+          .select("id,result_path,created_at")
+          .eq("requested_by", session.id)
+          .eq("status", "generated")
+          .not("result_path", "is", null)
+          .order("created_at", { ascending: false })
+          .limit(1);
+        if (error) throw error;
+        const latest = jobs?.[0];
+        if (!latest?.result_path) return;
+        const { data: signed, error: signedError } = await supabase.storage
+          .from("player-private")
+          .createSignedUrl(latest.result_path, 60 * 60);
+        if (signedError) throw signedError;
+        if (!cancelled && signed?.signedUrl) setGeneratedAvatar(signed.signedUrl);
+      } catch (error) {
+        console.warn("Could not restore saved player character:", error?.message || error);
+      }
+    };
+    restoreGeneratedAvatar();
+    return () => { cancelled = true; };
+  }, [session?.id]);
+
   const uploadAvatarPhoto = event => {
     const file=event.target.files?.[0];
     setAvatarError(""); setAvatarSaved(false);
@@ -407,7 +436,7 @@ function App(){
       }
       if(data?.error) throw new Error(data.error);
       if(!data?.image_url) throw new Error("ما وصلتنا صورة الشخصية من خدمة التوليد.");
-      setGeneratedAvatar(data.image_url);setAvatarSaved(true);notify("تم إنشاء شخصيتك الرياضية بالذكاء الاصطناعي!");
+      setGeneratedAvatar(data.image_url);setAvatarSaved(true);notify("تم إنشاء شخصيتك وحفظ طلبها بحسابك!");
     } catch(err) {setAvatarError(err?.message||"تعذر إنشاء الشخصية. جرّب مرة ثانية.");}
     finally {setAvatarBusy(false);}
   };
