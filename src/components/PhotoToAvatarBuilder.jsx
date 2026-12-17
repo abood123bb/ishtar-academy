@@ -5,6 +5,7 @@ import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
 import { GLTFExporter } from "three/examples/jsm/exporters/GLTFExporter.js";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import { FilesetResolver, FaceLandmarker, PoseLandmarker } from "@mediapipe/tasks-vision";
+import { buildFaceVertices, clipToFaceOval } from "../lib/faceGeometry.js";
 
 const WASM = "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.22/wasm";
 const FACE = "https://storage.googleapis.com/mediapipe-models/face_landmarker/face_landmarker/float16/1/face_landmarker.task";
@@ -33,9 +34,19 @@ function makePlayer(image, facePoints, posePoints) {
   const minX=Math.min(...xs),maxX=Math.max(...xs),minY=Math.min(...ys),maxY=Math.max(...ys);
   const centerX=(minX+maxX)/2,centerY=(minY+maxY)/2,faceWidth=Math.max(maxX-minX,.001),faceHeight=Math.max(maxY-minY,.001);
   const pts = facePoints.map(p => [p.x,p.y]);
-  const triangles = Delaunator.from(pts).triangles;
+  const rawTriangles = Array.from(Delaunator.from(pts).triangles);
+  const triangles = clipToFaceOval(rawTriangles, facePoints);
+  if (!triangles.length) throw new Error("تعذر تحديد حدود الوجه بصورة آمنة.");
+  // Normalize in pixel space so portrait and landscape photos keep the same facial proportions.
+  const normalizedFace = buildFaceVertices(facePoints, image.naturalWidth, image.naturalHeight, 1.22);
   const pos=[], uv=[];
-  facePoints.forEach(p => { pos.push(((p.x-centerX)/faceWidth)*1.02, 1.72-((p.y-centerY)/faceHeight)*1.22, .36+Math.max(-.08,Math.min(.1,-p.z*.7))); uv.push(p.x,1-p.y); });
+  facePoints.forEach((p, i) => {
+    const offset = i * 3, uvOffset = i * 2;
+    const z = normalizedFace.positions[offset + 2];
+    pos.push(normalizedFace.positions[offset], 1.72 + normalizedFace.positions[offset + 1],
+      .36 + Math.max(-.08, Math.min(.1, -z * .7)));
+    uv.push(normalizedFace.uvs[uvOffset], normalizedFace.uvs[uvOffset + 1]);
+  });
   const geo = new THREE.BufferGeometry();
   geo.setAttribute("position",new THREE.Float32BufferAttribute(pos,3));
   geo.setAttribute("uv",new THREE.Float32BufferAttribute(uv,2));
