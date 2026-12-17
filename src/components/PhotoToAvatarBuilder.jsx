@@ -104,7 +104,7 @@ export default function PhotoToAvatarBuilder() {
       const vision=await FilesetResolver.forVisionTasks(WASM);
       const faceTask=await FaceLandmarker.createFromOptions(vision,{baseOptions:{modelAssetPath:FACE,delegate:"CPU"},runningMode:"IMAGE",numFaces:1});
       const poseTask=await PoseLandmarker.createFromOptions(vision,{baseOptions:{modelAssetPath:POSE,delegate:"CPU"},runningMode:"IMAGE",numPoses:1});
-      const fr=faceTask.detect(image),pr=poseTask.detect(image);faceTask.close();poseTask.close();
+      const fr=faceTask.detect(image),pr=poseTask.detect(image);try{faceTask.close();}finally{poseTask.close();}
       if(!fr.faceLandmarks?.[0])throw new Error("لم يتم تحديد الوجه. استخدم صورة أمامية واضحة.");
       const player=makePlayer(image,fr.faceLandmarks[0],pr.poseLandmarks?.[0]||[]);
       if(model.current){scene.current.remove(model.current);dispose(model.current);}
