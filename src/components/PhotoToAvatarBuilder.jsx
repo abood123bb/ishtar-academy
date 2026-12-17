@@ -29,10 +29,13 @@ function makePlayer(image, facePoints, posePoints) {
   ball(root, "Neck", [0,1.03,0], [.22,.31,.22], skin, 20);
   ball(root, "HairCap", [0,2.18,-.025], [.61,.36,.49], "#211e1d", 32);
   ball(root, "HairFringe", [0,2.02,.32], [.53,.18,.15], "#211e1d", 24);
+  const xs=facePoints.map(p=>p.x),ys=facePoints.map(p=>p.y);
+  const minX=Math.min(...xs),maxX=Math.max(...xs),minY=Math.min(...ys),maxY=Math.max(...ys);
+  const centerX=(minX+maxX)/2,centerY=(minY+maxY)/2,faceWidth=Math.max(maxX-minX,.001),faceHeight=Math.max(maxY-minY,.001);
   const pts = facePoints.map(p => [p.x,p.y]);
   const triangles = Delaunator.from(pts).triangles;
   const pos=[], uv=[];
-  facePoints.forEach(p => { pos.push((p.x-.5)*1.12, (0.53-p.y)*1.42+1.68, .36+Math.max(-.08,Math.min(.1,-p.z*.7))); uv.push(p.x,1-p.y); });
+  facePoints.forEach(p => { pos.push(((p.x-centerX)/faceWidth)*1.02, 1.72-((p.y-centerY)/faceHeight)*1.22, .36+Math.max(-.08,Math.min(.1,-p.z*.7))); uv.push(p.x,1-p.y); });
   const geo = new THREE.BufferGeometry();
   geo.setAttribute("position",new THREE.Float32BufferAttribute(pos,3));
   geo.setAttribute("uv",new THREE.Float32BufferAttribute(uv,2));
@@ -47,7 +50,8 @@ function makePlayer(image, facePoints, posePoints) {
   // Preserve visible chest identifiers from the supplied shirt photo as separate decals.
   const decal=(name,sx,sy,sw,sh,x,y,w,h)=>{
     const c=document.createElement("canvas");c.width=256;c.height=160;
-    c.getContext("2d").drawImage(image,sx,sy,sw,sh,0,0,c.width,c.height);
+    const scaleX=image.naturalWidth/1012,scaleY=image.naturalHeight/1536;
+    c.getContext("2d").drawImage(image,sx*scaleX,sy*scaleY,sw*scaleX,sh*scaleY,0,0,c.width,c.height);
     const t=new THREE.CanvasTexture(c);t.colorSpace=THREE.SRGBColorSpace;
     const d=new THREE.Mesh(new THREE.PlaneGeometry(w,h),new THREE.MeshStandardMaterial({map:t,transparent:true,roughness:.9,side:THREE.DoubleSide}));
     d.name=name;d.position.set(x,y,.397);root.add(d);
