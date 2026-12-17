@@ -3,6 +3,7 @@ import * as THREE from "three";
 import Delaunator from "delaunator";
 import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
 import { GLTFExporter } from "three/examples/jsm/exporters/GLTFExporter.js";
+import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import { FilesetResolver, FaceLandmarker, PoseLandmarker } from "@mediapipe/tasks-vision";
 
 const WASM = "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.22/wasm";
@@ -74,7 +75,7 @@ function dispose(root) {
 }
 
 export default function PhotoToAvatarBuilder() {
-  const [photo,setPhoto]=useState(""),[status,setStatus]=useState("ارفع صورة اللاعب للبدء."),[busy,setBusy]=useState(false),[note,setNote]=useState(""),[error,setError]=useState("");
+  const [photo,setPhoto]=useState(""),[status,setStatus]=useState("ارفع صورة اللاعب للبدء."),[busy,setBusy]=useState(false),[note,setNote]=useState(""),[error,setError]=useState(""),[validated,setValidated]=useState(false);
   const host=useRef(null), scene=useRef(null), model=useRef(null), controls=useRef(null), objectUrl=useRef("");
   useEffect(()=>{
     const el=host.current;if(!el)return;
@@ -91,7 +92,7 @@ export default function PhotoToAvatarBuilder() {
     let frame;const render=()=>{frame=requestAnimationFrame(render);orbit.update();renderer.render(s,camera);};render();
     return()=>{cancelAnimationFrame(frame);observer.disconnect();orbit.dispose();if(model.current)dispose(model.current);floor.geometry.dispose();floor.material.dispose();renderer.dispose();renderer.domElement.remove();if(objectUrl.current)URL.revokeObjectURL(objectUrl.current);};
   },[]);
-  const choose=e=>{const f=e.target.files?.[0];if(!f)return;if(f.size>12*1024*1024){setError("حجم الصورة يجب أن يكون أقل من 12 ميغابايت.");return;}if(objectUrl.current)URL.revokeObjectURL(objectUrl.current);objectUrl.current=URL.createObjectURL(f);setPhoto(objectUrl.current);setError("");setNote("");setStatus("الصورة جاهزة للتحليل.");};
+  const choose=e=>{const f=e.target.files?.[0];if(!f)return;if(f.size>12*1024*1024){setError("حجم الصورة يجب أن يكون أقل من 12 ميغابايت.");return;}if(objectUrl.current)URL.revokeObjectURL(objectUrl.current);objectUrl.current=URL.createObjectURL(f);setPhoto(objectUrl.current);setError("");setNote("");setValidated(false);setStatus("الصورة جاهزة للتحليل.");};
   const build=async()=>{
     if(!photo)return;setBusy(true);setError("");setStatus("تحميل نماذج تحليل الوجه والجسم المفتوحة…");
     try{
@@ -103,20 +104,20 @@ export default function PhotoToAvatarBuilder() {
       if(!fr.faceLandmarks?.[0])throw new Error("لم يتم تحديد الوجه. استخدم صورة أمامية واضحة.");
       const player=makePlayer(image,fr.faceLandmarks[0],pr.poseLandmarks?.[0]||[]);
       if(model.current){scene.current.remove(model.current);dispose(model.current);}
-      scene.current.add(player);model.current=player;
+      scene.current.add(player);model.current=player;const meshList=[];player.traverse(o=>{if(o.isMesh)meshList.push(o);});const triCount=meshList.reduce((n,o)=>n+(o.geometry.index?o.geometry.index.count:o.geometry.attributes.position?.count||0)/3,0);const bounds=new THREE.Box3().setFromObject(player);const dims=bounds.getSize(new THREE.Vector3());if(meshList.length<10||triCount<100||!Number.isFinite(dims.x)||dims.y<1)throw new Error("فشل فحص بنية المجسم.");setValidated(true);setNote("اجتاز فحص البنية: "+meshList.length+" أجزاء و"+Math.round(triCount)+" مثلث تقريباً. الفحص لا يقيس التشابه البصري.");
       setNote("هذا نموذج هندسي أولي: خامة الوجه من الصورة، لكن عمق الرأس والشعر والجسم والجزء السفلي تقديري. لا يمثل بعد مسحاً واقعياً بمستوى FIFA.");
       setStatus("تم بناء النموذج الأولي. لف الكاميرا وافحصه قبل التصدير.");
     }catch(e){setError(e?.message||"تعذر بناء النموذج. تأكد من اتصال الإنترنت.");setStatus("تعذر إنشاء النموذج.");}
     finally{setBusy(false);}
   };
-  const exportGlb=async()=>{if(!model.current)return;try{const data=await new GLTFExporter().parseAsync(model.current,{binary:true});const url=URL.createObjectURL(new Blob([data],{type:"model/gltf-binary"}));const a=document.createElement("a");a.href=url;a.download="ishtar-player-prototype.glb";a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);}catch(e){setError("فشل تصدير GLB: "+(e?.message||"خطأ"));}};
+  const exportGlb=async()=>{if(!model.current||!validated)return;try{setBusy(true);setStatus("تصدير GLB وإعادة قراءته للتحقق…");const data=await new GLTFExporter().parseAsync(model.current,{binary:true});const parsed=await new GLTFLoader().parseAsync(data,"");let count=0,triangles=0;parsed.scene.traverse(o=>{if(o.isMesh){count++;triangles+=(o.geometry.index?o.geometry.index.count:o.geometry.attributes.position?.count||0)/3;}});if(count<10||triangles<100)throw new Error("فشل فحص ملف GLB.");const url=URL.createObjectURL(new Blob([data],{type:"model/gltf-binary"}));const a=document.createElement("a");a.href=url;a.download="ishtar-player-prototype.glb";a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);setStatus("اجتاز ملف GLB فحص التصدير وإعادة القراءة. هذا فحص تقني وليس تقييماً للتشابه.");}catch(e){setError("فشل التحقق من GLB: "+(e?.message||"خطأ"));setStatus("لم يتم اعتماد ملف GLB.");}finally{setBusy(false);}};
   return <section className="photo-avatar-builder" dir="rtl">
     <div className="photo-avatar-builder-head"><span>ISHTAR · IN-HOUSE 3D BUILDER</span><h3>بناء شخصية اللاعب من صورته</h3><p>تحليل الوجه والجسم داخل المتصفح، دون خدمة توليد مدفوعة.</p></div>
     <div className="photo-avatar-builder-grid">
       <div className="photo-avatar-controls">
         <label className="avatar-upload-btn">اختيار صورة اللاعب<input type="file" accept="image/*" onChange={choose}/></label>
         <button className="primary-btn" disabled={!photo||busy} onClick={build}>{busy?"جاري البناء…":"إنشاء مجسم 3D أولي"}</button>
-        <button className="outline-btn" disabled={!model.current} onClick={exportGlb}>تصدير GLB</button>
+        <button className="outline-btn" disabled={!validated||busy} onClick={exportGlb}>تصدير GLB</button>
         <p>{status}</p>{note&&<small>{note}</small>}{error&&<p className="static-avatar-error">{error}</p>}
         <small>تنزيل نماذج MediaPipe مفتوحة المصدر لأول استخدام يتطلب الإنترنت. الصورة لا تُرسل إلى fal أو API مدفوع.</small>
       </div>
