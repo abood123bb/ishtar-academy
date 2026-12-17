@@ -43,6 +43,16 @@ function makePlayer(image, facePoints, posePoints) {
 
   // Reusable ISHTAR maroon kit base; unseen details are intentionally approximate.
   ball(root,"ISHTAR_Maroon_Jersey",[0,.48,0],[.76,.78,.39],"#743653",32);
+  // Preserve visible chest identifiers from the supplied shirt photo as separate decals.
+  const decal=(name,sx,sy,sw,sh,x,y,w,h)=>{
+    const c=document.createElement("canvas");c.width=256;c.height=160;
+    c.getContext("2d").drawImage(image,sx,sy,sw,sh,0,0,c.width,c.height);
+    const t=new THREE.CanvasTexture(c);t.colorSpace=THREE.SRGBColorSpace;
+    const d=new THREE.Mesh(new THREE.PlaneGeometry(w,h),new THREE.MeshStandardMaterial({map:t,transparent:true,roughness:.9,side:THREE.DoubleSide}));
+    d.name=name;d.position.set(x,y,.397);root.add(d);
+  };
+  decal("Player_Number_A17",350,850,105,75,-.34,.55,.31,.19);
+  decal("ISHTAR_Chest_Crest",645,815,110,115,.34,.55,.22,.23);
   ball(root,"LeftShoulder",[-.61,.78,0],[.3,.29,.32],"#743653");
   ball(root,"RightShoulder",[.61,.78,0],[.3,.29,.32],"#743653");
   const pose=posePoints||[];
