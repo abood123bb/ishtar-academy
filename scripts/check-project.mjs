@@ -19,7 +19,7 @@ const pkg=JSON.parse(fs.readFileSync(path.join(root,'package.json'),'utf8'));
 if(!pkg.dependencies?.react || !pkg.dependencies?.['@supabase/supabase-js']) throw new Error('Missing core dependencies');
 for(const dependency of ['three','@mediapipe/tasks-vision','delaunator']) if(!pkg.dependencies?.[dependency]) throw new Error(`Missing avatar dependency: ${dependency}`);
 const avatar=fs.readFileSync(path.join(root,'src/components/PhotoToAvatarBuilder.jsx'),'utf8');
-for(const token of ['FaceLandmarker','PoseLandmarker','Delaunator','GLTFExporter','GLTFLoader','OrbitControls','ISHTAR_Maroon_Jersey']) if(!avatar.includes(token)) throw new Error(`Avatar builder check failed: ${token}`);
+for(const token of ['FaceLandmarker','PoseLandmarker','Delaunator','GLTFExporter','GLTFLoader','OrbitControls','ISHTAR_Maroon_Jersey','faceTask?.close()','poseTask?.close()','finally']) if(!avatar.includes(token)) throw new Error(`Avatar builder check failed: ${token}`);
 const viewer=fs.readFileSync(path.join(root,'src/components/StaticAvatarViewer.jsx'),'utf8');
 for(const token of ['GLTFLoader','OrbitControls','MAX_GLB_BYTES','Animation clips are intentionally ignored']) if(!viewer.includes(token)) throw new Error(`Static viewer check failed: ${token}`);
 const sql=required.filter(p=>p.endsWith('.sql')).map(p=>fs.readFileSync(path.join(root,p),'utf8')).join('\n');
