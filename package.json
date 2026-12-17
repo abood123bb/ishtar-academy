@@ -13,7 +13,10 @@
     "lucide-react": "^0.468.0",
     "react": "^18.3.1",
     "react-dom": "^18.3.1",
-    "@supabase/supabase-js": "^2.49.1"
+    "@supabase/supabase-js": "^2.49.1",
+    "three": "^0.170.0",
+    "@mediapipe/tasks-vision": "^0.10.22",
+    "delaunator": "^5.0.1"
   },
   "devDependencies": {
     "@vitejs/plugin-react": "^4.3.4",
