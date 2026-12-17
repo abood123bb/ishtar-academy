@@ -84,3 +84,15 @@ A draft implementation is available on branch `avatar/static-3d-viewer-prototype
 - The viewer deliberately does not play GLTF animation clips. The player mesh remains still.
 - This viewer is not a photo-to-3D reconstruction engine. No player-specific GLB is included yet, and the previous 2D FLUX image-generation button is disabled in the branch because it did not meet the 3D/likeness requirement.
 - Build and Android/mobile interaction testing are still required before merge. Do not describe the avatar generation pipeline as complete.
+
+
+## In-house static 3D avatar prototype
+
+The player AI-character screen now includes an experimental browser-side photo-to-3D builder:
+- Uses MediaPipe Face Landmarker and Pose Landmarker models with CPU inference in the browser.
+- Uses Delaunator to triangulate the detected facial landmarks and project the uploaded portrait as a face texture.
+- Builds a static Three.js head/hair/body approximation, with the visible ISHTAR shirt crest and A.17 chest mark sampled from the uploaded portrait.
+- Supports camera orbit/zoom and exports a binary GLB through Three.js GLTFExporter.
+- No fal credits, paid inference API, or hosted avatar website is used.
+
+**Important quality limit:** this is a first geometry prototype, not FIFA-level photogrammetry. Only the photographed front face is textured; head depth, rear hair, hidden sides, shirt volume, and the unseen lower body are estimated. It must not be presented as a finished likeness avatar until visual review and mobile testing pass. MediaPipe model files are fetched from Google's public model hosting and jsDelivr on first use; an internet connection is required. The user's photo is processed locally in the browser and is not sent to a paid inference service by this feature.
