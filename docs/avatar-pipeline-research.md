@@ -14,8 +14,8 @@ Important limitation discovered in its own source documentation: the default off
 Integration decision:
 - Do not embed the full LeAgent desktop application into the ISHTAR mobile app. Its runtime and dependency stack are materially different and far larger than this React/Vite client.
 - Do not copy its art-node implementation into ISHTAR; that would add an unrelated orchestration stack without solving face identity.
-- Reuse the sound architectural ideas only: typed asset stages, preview-before-export, a real quality gate, bounded refinement, and explicit artifact metadata.
-- No LeAgent source code has been copied into this repository; its Apache-2.0 license does not need to be applied to the independently written ISHTAR component. If code is copied in a future change, preserve the Apache-2.0 license and required notices.
+- Reuse sound architectural ideas only: typed asset stages, preview-before-export, quality gates, bounded refinement, and explicit artifact metadata.
+- No LeAgent source code has been copied into this repository. If code is copied in a future change, preserve Apache-2.0 license and required notices.
 
 Sources:
 - https://github.com/vixues/LeAgent
@@ -24,13 +24,21 @@ Sources:
 
 ## ISHTAR implementation
 
-The in-house photo builder remains independent: MediaPipe face/pose landmarks, Delaunator triangulation, Three.js static geometry and GLB export. A structural gate was added to reject empty/invalid geometry and GLB export now round-trips through GLTFLoader before download.
+The in-house photo builder uses MediaPipe face/pose landmarks, Delaunator triangulation, and Three.js static geometry and GLB export. It performs structural mesh checks and re-reads the exported GLB through GLTFLoader before download.
 
-The gate checks mesh count, approximate triangle count and basic bounds only. It does NOT evaluate facial similarity, photorealism, hair fidelity, anatomy, or shirt accuracy. Those still require visual human review against the source portrait.
+The face surface is a triangulated front texture projected from the supplied portrait. Rear/side facial geometry, hair detail, shirt volume, anatomy, and the unseen lower body remain approximate. The gate checks mesh count, approximate triangle count and basic bounds only; it does NOT evaluate facial similarity, photorealism, hair fidelity, anatomy, or shirt accuracy. Those still require visual human review against the source portrait.
 
-## Constraints and current status
+Recent refinements:
+- Face mesh is normalized to the detected face bounding box rather than assuming the face is centered at a fixed scale.
+- Shirt crest and player-number crops scale relative to the reference portrait dimensions.
+- CI structural checks now explicitly verify avatar dependencies, viewer files and required implementation markers.
 
-- User explicitly prohibits paid services/credits; none used for this work.
+## Constraints and current status — 2026-12-17
+
+- User explicitly prohibits paid services/credits; none used.
 - No portrait was committed to GitHub.
-- No LeAgent desktop app installed or connected.
-- The in-house builder has not yet passed a verified CI build or an Android browser run. Keep PR #5 draft.
+- No LeAgent desktop app installed or connected; its workflow ideas only were adopted.
+- GitHub Actions run 50054201943 passed dependency installation, project structural check, and Vite production build for head commit 8b818dc6b8b85f1a019fe549318ca21a868a8c31.
+- PR #5 is open, draft, and currently mergeable. It is intentionally not merged or deployed.
+- No Android browser interaction test, preview deployment, or visual inspection of an exported GLB has occurred.
+- The generated avatar is an experimental geometry approximation, not a finished identity-preserving FIFA-level character.
